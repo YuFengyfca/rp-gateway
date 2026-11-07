@@ -95,6 +95,12 @@ PY
 prepare() {
   check
   step 2 "创建 Python 虚拟环境"
+  if ! "$PYTHON_BIN" - <<'PY' >/dev/null 2>&1
+import venv
+PY
+  then
+    die "当前 Python 缺少 venv 模块；Ubuntu/Debian 请先安装 python3-venv（或对应版本的 python3.X-venv），macOS 请使用完整 Python 安装。"
+  fi
   if [ ! -x "$VENV_DIR/bin/python" ]; then
     "$PYTHON_BIN" -m venv "$VENV_DIR"
     ok "已创建 $VENV_DIR"
