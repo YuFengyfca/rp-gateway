@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 本地预览 | `./install.sh quickstart` | 无 | 本地电话／短信网页预览、依赖和一个受保护的运行文件 |
 | 本地开发 | `./install.sh prepare`、`./install.sh init` | 设备 API 凭据（运行短信控制台时） | Python 环境和本地状态目录 |
-| 生产上线 | `./install.sh server`、`./install.sh production-check` | HTTPS、PBX、设备认证、数据库和密钥 | 可部署的源码暂存和上线前缺项清单 |
+| 生产上线 | `./install.sh server`、`./install.sh production-check --strict` | HTTPS、PBX、设备认证、数据库和密钥 | 可部署的源码暂存和可作为门禁的缺项检查 |
 
 真实远程电话不能省略 HTTPS、PBX 或设备认证：它们分别负责浏览器安全上下文、SIP 信令路由和设备身份。这些是运行条件，不是安装器故意增加的表格。
 
@@ -62,11 +62,21 @@ SECURITY.md                    凭据、权限和部署安全要求
 
 ## 服务端部署
 
-先暂存已提交源码，不会启用 systemd、写入 Nginx/Asterisk，也不会读取或生成生产密钥：
+先暂存源码，不会启用 systemd、写入 Nginx/Asterisk，也不会读取或生成生产密钥：
 
 ```bash
 sudo ./install.sh server --prefix /opt/rp-gateway
 ```
+
+如果源码来自没有 `.git` 的 ZIP，建议同时记录 ZIP 的 SHA-256：
+
+```bash
+sha256sum rp-gateway.zip
+sudo ./install.sh server --prefix /opt/rp-gateway \\
+  --source-sha256 <ZIP_SHA256>
+```
+
+安装清单会同时写入 `source_sha256` 和暂存源码树的 `source_tree_sha256`；没有显式传入 ZIP 摘要时，前者会标记为 `not-provided`。
 
 然后在部署主机本地完成生产配置：
 
@@ -77,19 +87,25 @@ sudo ./install.sh server --prefix /opt/rp-gateway
 5. 复制并修改 `phone-gateway/private-server.config.yml`，再运行只读检查；
 6. 先验证登录、SIP 注册、短信历史和通知订阅，再做真实电话验收。
 
-查看缺项，不做变更：
+查看缺项，不做变更。默认模式返回 0，适合人工查看：
 
 ```bash
 ./install.sh production-check
 ```
 
-环境变量 `RP_GATEWAY_DOMAIN`、`RP_GATEWAY_PBX_ENDPOINT` 和 `RP_GATEWAY_DEVICE_AUTH_FILE` 可用于让检查器显示已提供的项目。真正的服务配置仍以部署主机上的权限文件为准。
+作为自动发布或启动前门禁时使用严格模式；任一生产条件缺失都会返回非零：
+
+```bash
+./install.sh production-check --strict
+```
+
+环境变量 `RP_GATEWAY_DOMAIN`、`RP_GATEWAY_PBX_ENDPOINT`、`RP_GATEWAY_DEVICE_AUTH_FILE` 和 `RP_GATEWAY_CONFIG_FILE` 可用于让检查器显示已提供的项目。真正的服务配置仍以部署主机上的权限文件为准。
 
 ## Android 构建
 
 ### 语音网关
 
-需要 JDK 17+、Android SDK 和可用的 Gradle Wrapper：
+需要 JDK 17+、Android SDK 和可用的 Gradle Wrapper。没有 Java 或 Android SDK 时，安装器会在 Gradle 启动前直接报告缺项；ADB 只在安装到实体设备时需要：
 
 ```bash
 ./install.sh android-build debug

@@ -26,8 +26,10 @@ RP Gateway 安装入口
   ./install.sh prepare                 创建 .venv 并安装服务端依赖
   ./install.sh init                    生成单个本地运行文件（不写入 Git）
   ./install.sh preview [--port PORT]   本地预览电话／短信网页（只读 UI）
-  ./install.sh production-check        列出上线前仍缺少的真实依赖
-  ./install.sh server [--prefix DIR]   将已提交源码暂存到 DIR，不启用生产服务
+  ./install.sh production-check [--strict]
+                                       列出上线前缺项；--strict 缺项时返回非零
+  ./install.sh server [--prefix DIR] [--source-sha256 HEX]
+                                       暂存源码并写入版本／源码指纹，不启用生产服务
   ./install.sh android-build [debug|release]
                                        自动选择语音网关；缺少时回退到短信网关
   ./install.sh android-build sms [debug|release]
@@ -38,6 +40,7 @@ RP Gateway 安装入口
   RP_GATEWAY_PYTHON=/path/to/python3
   RP_GATEWAY_VENV=/path/to/venv
   RP_GATEWAY_RUNTIME=/path/to/runtime-dir
+  RP_GATEWAY_SOURCE_SHA256=<64-hex-digest>
 
 quickstart、preview 和 init 不需要域名、PBX、SIM 或设备密钥。
 真实远程通话上线前，仍需在部署主机本地配置这些值；它们不会写入 Git。
@@ -172,6 +175,7 @@ RP_GATEWAY_PBX_ENDPOINT=
 RP_GATEWAY_PBX_USERNAME=
 RP_GATEWAY_PBX_PASSWORD=
 RP_GATEWAY_DEVICE_AUTH_FILE=
+RP_GATEWAY_CONFIG_FILE=
 EOF
   chmod 600 "$file"
   ok "已生成单个本地运行文件：$file"
@@ -204,12 +208,19 @@ quickstart() {
 }
 
 production_check() {
-  local file domain pbx device_auth cert key
+  local file domain pbx device_auth cert key config_file strict=0 missing=0
   file="$(runtime_dir)/install.env"
   runtime_value() {
     [ -f "$file" ] || return 1
     sed -n "s/^$1=//p" "$file" | head -1
   }
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --strict) strict=1; shift ;;
+      -h|--help) printf '用法：./install.sh production-check [--strict]\n'; return 0 ;;
+      *) die "未知参数：$1" ;;
+    esac
+  done
   step 1 "检查上线依赖"
   if [ -f "$file" ]; then
     ok "本地运行文件：$file"
@@ -217,17 +228,19 @@ production_check() {
     warn "尚未生成本地运行文件：运行 ./install.sh init"
   fi
   for item in nginx asterisk openssl; do
-    if command -v "$item" >/dev/null 2>&1; then ok "工具可用：$item"; else warn "缺少工具：$item"; fi
+    if command -v "$item" >/dev/null 2>&1; then ok "工具可用：$item"; else warn "缺少工具：$item"; missing=1; fi
   done
   domain="${RP_GATEWAY_DOMAIN:-$(runtime_value RP_GATEWAY_PUBLIC_ORIGIN || true)}"
   pbx="${RP_GATEWAY_PBX_ENDPOINT:-$(runtime_value RP_GATEWAY_PBX_ENDPOINT || true)}"
   device_auth="${RP_GATEWAY_DEVICE_AUTH_FILE:-$(runtime_value RP_GATEWAY_DEVICE_AUTH_FILE || true)}"
+  config_file="${RP_GATEWAY_CONFIG_FILE:-$(runtime_value RP_GATEWAY_CONFIG_FILE || true)}"
   cert="$(runtime_value RP_GATEWAY_HTTPS_CERT || true)"
   key="$(runtime_value RP_GATEWAY_HTTPS_KEY || true)"
-  if [ -n "$domain" ]; then ok "域名已提供"; else warn "未提供 HTTPS 域名"; fi
-  if [ -n "$cert" ] && [ -f "$cert" ] && [ -n "$key" ] && [ -f "$key" ]; then ok "HTTPS 证书和私钥可读"; else warn "未提供可读的 HTTPS 证书和私钥"; fi
-  if [ -n "$pbx" ]; then ok "PBX 地址已提供"; else warn "未提供 PBX/Asterisk 地址"; fi
-  if [ -n "$device_auth" ] && [ -f "$device_auth" ]; then ok "设备认证文件可读"; else warn "未提供可读的设备认证文件"; fi
+  if [ -n "$domain" ]; then ok "域名已提供"; else warn "未提供 HTTPS 域名"; missing=1; fi
+  if [ -n "$cert" ] && [ -f "$cert" ] && [ -n "$key" ] && [ -f "$key" ]; then ok "HTTPS 证书和私钥可读"; else warn "未提供可读的 HTTPS 证书和私钥"; missing=1; fi
+  if [ -n "$pbx" ]; then ok "PBX 地址已提供"; else warn "未提供 PBX/Asterisk 地址"; missing=1; fi
+  if [ -n "$device_auth" ] && [ -f "$device_auth" ]; then ok "设备认证文件可读"; else warn "未提供可读的设备认证文件"; missing=1; fi
+  if [ -n "$config_file" ] && [ -f "$config_file" ]; then ok "生产配置文件可读"; else warn "未提供可读的生产配置文件"; missing=1; fi
   cat <<'EOF'
 
 这些项目是生产连接的实际依赖，不是本地预览的必填项：
@@ -236,19 +249,50 @@ production_check() {
   设备认证：让网关知道哪台 Android 设备可以接入
   数据库与密钥：保存会话、短信和加密状态
 EOF
+  if [ "$strict" -eq 1 ] && [ "$missing" -ne 0 ]; then
+    warn "严格模式：生产条件不完整，返回非零；这不是上线成功"
+    return 1
+  fi
+}
+
+source_tree_sha256() {
+  "$PYTHON_BIN" - "$1" <<'PY'
+import hashlib
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+digest = hashlib.sha256()
+for path in sorted(p for p in root.rglob('*') if p.is_file()):
+    relative = path.relative_to(root).as_posix().encode()
+    data = path.read_bytes()
+    digest.update(len(relative).to_bytes(8, 'big'))
+    digest.update(relative)
+    digest.update(len(data).to_bytes(8, 'big'))
+    digest.update(data)
+print(digest.hexdigest())
+PY
 }
 
 server_stage() {
   local prefix="$ROOT_DIR/.rp-gateway-stage"
-  local force=0
+  local force=0 source_sha256="${RP_GATEWAY_SOURCE_SHA256:-}"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --prefix) [ "$#" -ge 2 ] || die "--prefix 需要目录"; prefix="$2"; shift 2 ;;
+      --source-sha256) [ "$#" -ge 2 ] || die "--source-sha256 需要 64 位十六进制摘要"; source_sha256="$2"; shift 2 ;;
       --force) force=1; shift ;;
       -h|--help) usage; return 0 ;;
       *) die "未知参数：$1" ;;
     esac
   done
+
+  if [ -n "$source_sha256" ]; then
+    case "$source_sha256" in
+      *[!0123456789abcdefABCDEF]*) die "--source-sha256 必须是 64 位十六进制摘要" ;;
+    esac
+    [ "${#source_sha256}" -eq 64 ] || die "--source-sha256 必须是 64 位十六进制摘要"
+  fi
 
   case "$prefix" in
     /|/etc|/usr|/opt) die "拒绝使用过于宽泛的目录：$prefix" ;;
@@ -262,10 +306,11 @@ server_stage() {
   local tmp
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/rp-gateway-stage.XXXXXX")"
   trap 'rm -rf "$tmp"' RETURN
-  local revision=working-tree
+  local revision=working-tree source_origin=working-tree
   if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git -C "$ROOT_DIR" archive --format=tar HEAD | tar -x -C "$tmp"
     revision="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+    source_origin=git-archive
   else
     "$PYTHON_BIN" - "$ROOT_DIR" "$tmp" <<'PY'
 import shutil
@@ -284,16 +329,35 @@ for item in src.iterdir():
         shutil.copy2(item, target)
 PY
   fi
+  local source_tree
+  source_tree="$(source_tree_sha256 "$tmp")"
   if [ "$force" -eq 1 ]; then rm -rf "$prefix"; fi
   mv "$tmp" "$prefix"
   trap - RETURN
   install -d -m 700 "$prefix/runtime"
-  printf 'commit=%s\ninstalled_at=%s\n' \
-    "$revision" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+  printf 'commit=%s\nsource_origin=%s\nsource_sha256=%s\nsource_tree_sha256=%s\ninstalled_at=%s\n' \
+    "$revision" "$source_origin" "${source_sha256:-not-provided}" "$source_tree" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
     > "$prefix/runtime/install-manifest"
   chmod 600 "$prefix/runtime/install-manifest"
   ok "源码已暂存到 $prefix"
   warn "未启用 systemd、未写入 Nginx/Asterisk、未创建或读取任何生产密钥"
+}
+
+android_preflight() {
+  local module="$1" sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+  if ! command -v java >/dev/null 2>&1; then
+    die "Android 构建需要 JDK；当前找不到 java。安装 JDK 17+ 后再重试。"
+  fi
+  if [ -z "$sdk" ] && [ -f "$module/local.properties" ]; then
+    sdk="$(sed -n 's/^sdk.dir=//p' "$module/local.properties" | head -1)"
+  fi
+  if [ -z "$sdk" ]; then
+    for candidate in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+      if [ -d "$candidate" ]; then sdk="$candidate"; break; fi
+    done
+  fi
+  [ -n "$sdk" ] && [ -d "$sdk" ] || die "Android 构建需要 Android SDK；请设置 ANDROID_HOME/ANDROID_SDK_ROOT，或在项目中提供 local.properties。"
+  ok "Android 构建工具可用：JDK + SDK"
 }
 
 android_build() {
@@ -304,6 +368,7 @@ android_build() {
   variant="${1:-debug}"
   case "$variant" in debug|release) ;; *) die "构建类型只能是 debug 或 release" ;; esac
   if [ "$target" != sms ] && [ -x "$ROOT_DIR/device/gsm2sip/build.sh" ]; then
+    android_preflight "$ROOT_DIR/device/gsm2sip"
     step 1 "构建语音网关（$variant）"
     (cd "$ROOT_DIR/device/gsm2sip" && SKIP_INSTALL=1 ./build.sh "$variant")
     ok "语音网关 APK 和 Magisk 模块已生成；未自动安装到任何设备"
@@ -311,6 +376,7 @@ android_build() {
   fi
   if [ "$target" = voice ]; then die "找不到 device/gsm2sip/build.sh"; fi
   [ -x "$ROOT_DIR/device/android-sms-gateway/gradlew" ] || die "找不到 Android 构建脚本：device/android-sms-gateway/gradlew"
+  android_preflight "$ROOT_DIR/device/android-sms-gateway"
   local task=assembleDebug
   [ "$variant" = release ] && task=assembleRelease
   step 1 "构建短信网关（$variant）"
@@ -340,7 +406,7 @@ main() {
     quickstart) quickstart "$@" ;;
     init) init_runtime "$@" ;;
     preview) preview "$@" ;;
-    production-check|doctor) production_check ;;
+    production-check|doctor) production_check "$@" ;;
     server) server_stage "$@" ;;
     android-build) android_build "$@" ;;
     test|tests) run_tests ;;
