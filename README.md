@@ -13,6 +13,7 @@
 | 本地预览 | `./install.sh quickstart` | 无 | 本地电话／短信网页预览、依赖和一个受保护的运行文件 |
 | 本地开发 | `./install.sh prepare`、`./install.sh init` | 设备 API 凭据（运行短信控制台时） | Python 环境和本地状态目录 |
 | 生产上线 | `./install.sh server`、`./install.sh production-check --strict` | HTTPS、PBX、设备认证、数据库和密钥 | 可部署的源码暂存和可作为门禁的缺项检查 |
+| Android 体检 | `./install.sh android-check` | 无 | 分别显示 JDK、SDK、platform/build-tools 和 ADB 的状态 |
 
 真实远程电话不能省略 HTTPS、PBX 或设备认证：它们分别负责浏览器安全上下文、SIP 信令路由和设备身份。这些是运行条件，不是安装器故意增加的表格。
 
@@ -99,13 +100,23 @@ sudo ./install.sh server --prefix /opt/rp-gateway \\
 ./install.sh production-check --strict
 ```
 
-环境变量 `RP_GATEWAY_DOMAIN`、`RP_GATEWAY_PBX_ENDPOINT`、`RP_GATEWAY_DEVICE_AUTH_FILE` 和 `RP_GATEWAY_CONFIG_FILE` 可用于让检查器显示已提供的项目。真正的服务配置仍以部署主机上的权限文件为准。
+环境变量 `RP_GATEWAY_DOMAIN`、`RP_GATEWAY_PBX_ENDPOINT`、`RP_GATEWAY_DEVICE_AUTH_FILE` 和 `RP_GATEWAY_CONFIG_FILE` 可用于让检查器显示已提供的项目。真正的服务配置仍以部署主机上的权限文件为准。检查器还会校验 HTTPS 域名格式、PBX 协议、证书和认证文件权限；这能在启动前发现“文件存在但格式或权限不安全”的问题。
+
+仓库内的 systemd 和 Nginx 文件是模板，不是已经适配目标服务器的生产文件。如果检查器提示模板仍含历史示例路径或域名，先替换 `/opt/smsgate-private`、旧域名和端口，再复制到 `/etc/systemd/system` 或 Nginx 配置目录。安装器不会自动覆盖正在运行的服务。
 
 ## Android 构建
 
 ### 语音网关
 
-需要 JDK 17+、Android SDK 和可用的 Gradle Wrapper。没有 Java 或 Android SDK 时，安装器会在 Gradle 启动前直接报告缺项；ADB 只在安装到实体设备时需要：
+需要 JDK 17+、Android SDK 和可用的 Gradle Wrapper。先运行只读体检，安装器会把“能否构建”和“能否安装到设备”分开报告：
+
+```bash
+./install.sh android-check
+./install.sh android-check --strict       # JDK/SDK 不完整时返回非零
+./install.sh android-check --install-ready # 额外要求 ADB
+```
+
+没有 Java 或 Android SDK 时，安装器会在 Gradle 启动前直接报告缺项；ADB 只在安装到实体设备时需要：
 
 ```bash
 ./install.sh android-build debug

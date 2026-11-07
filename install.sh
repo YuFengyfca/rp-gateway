@@ -28,6 +28,8 @@ RP Gateway 安装入口
   ./install.sh preview [--port PORT]   本地预览电话／短信网页（只读 UI）
   ./install.sh production-check [--strict]
                                        列出上线前缺项；--strict 缺项时返回非零
+  ./install.sh android-check [--strict] [--install-ready]
+                                       分别检查 JDK、Android SDK 和 ADB
   ./install.sh server [--prefix DIR] [--source-sha256 HEX]
                                        暂存源码并写入版本／源码指纹，不启用生产服务
   ./install.sh android-build [debug|release]
@@ -209,6 +211,7 @@ quickstart() {
 
 production_check() {
   local file domain pbx device_auth cert key config_file strict=0 missing=0
+  local compose_file="$ROOT_DIR/phone-gateway/private-server-compose.yml"
   file="$(runtime_dir)/install.env"
   runtime_value() {
     [ -f "$file" ] || return 1
@@ -234,13 +237,63 @@ production_check() {
   pbx="${RP_GATEWAY_PBX_ENDPOINT:-$(runtime_value RP_GATEWAY_PBX_ENDPOINT || true)}"
   device_auth="${RP_GATEWAY_DEVICE_AUTH_FILE:-$(runtime_value RP_GATEWAY_DEVICE_AUTH_FILE || true)}"
   config_file="${RP_GATEWAY_CONFIG_FILE:-$(runtime_value RP_GATEWAY_CONFIG_FILE || true)}"
-  cert="$(runtime_value RP_GATEWAY_HTTPS_CERT || true)"
-  key="$(runtime_value RP_GATEWAY_HTTPS_KEY || true)"
-  if [ -n "$domain" ]; then ok "域名已提供"; else warn "未提供 HTTPS 域名"; missing=1; fi
-  if [ -n "$cert" ] && [ -f "$cert" ] && [ -n "$key" ] && [ -f "$key" ]; then ok "HTTPS 证书和私钥可读"; else warn "未提供可读的 HTTPS 证书和私钥"; missing=1; fi
-  if [ -n "$pbx" ]; then ok "PBX 地址已提供"; else warn "未提供 PBX/Asterisk 地址"; missing=1; fi
-  if [ -n "$device_auth" ] && [ -f "$device_auth" ]; then ok "设备认证文件可读"; else warn "未提供可读的设备认证文件"; missing=1; fi
-  if [ -n "$config_file" ] && [ -f "$config_file" ]; then ok "生产配置文件可读"; else warn "未提供可读的生产配置文件"; missing=1; fi
+  cert="${RP_GATEWAY_HTTPS_CERT:-$(runtime_value RP_GATEWAY_HTTPS_CERT || true)}"
+  key="${RP_GATEWAY_HTTPS_KEY:-$(runtime_value RP_GATEWAY_HTTPS_KEY || true)}"
+  if [[ "$domain" =~ ^https://[^/]+/?$ ]]; then
+    ok "HTTPS 域名已提供"
+  else
+    warn "HTTPS 域名必须是 https://host（当前为空或格式不正确）"
+    missing=1
+  fi
+  if [ -n "$cert" ] && [ -f "$cert" ] && [ -r "$cert" ] && [ -n "$key" ] && [ -f "$key" ] && [ -r "$key" ]; then
+    ok "HTTPS 证书和私钥可读"
+    if [ "$(stat -c '%a' "$key" 2>/dev/null || stat -f '%Lp' "$key" 2>/dev/null || printf 600)" -gt 600 ] 2>/dev/null; then
+      warn "HTTPS 私钥权限过宽（建议 600 或更严格）：$key"
+      missing=1
+    fi
+  else
+    warn "未提供可读的 HTTPS 证书和私钥"
+    missing=1
+  fi
+  if [[ "$pbx" =~ ^(sip|sips|ws|wss)://[^[:space:]]+$ ]]; then
+    ok "PBX 地址已提供"
+  else
+    warn "PBX 地址必须包含 sip://、sips://、ws:// 或 wss:// 协议"
+    missing=1
+  fi
+  if [ -n "$device_auth" ] && [ -f "$device_auth" ] && [ -r "$device_auth" ]; then
+    ok "设备认证文件可读"
+    if [ "$(stat -c '%a' "$device_auth" 2>/dev/null || stat -f '%Lp' "$device_auth" 2>/dev/null || printf 600)" -gt 600 ] 2>/dev/null; then
+      warn "设备认证文件权限过宽（建议 600 或更严格）：$device_auth"
+      missing=1
+    fi
+  else
+    warn "未提供可读的设备认证文件"
+    missing=1
+  fi
+  if [ -n "$config_file" ] && [ -f "$config_file" ] && [ -r "$config_file" ]; then
+    ok "生产配置文件可读"
+  else
+    warn "未提供可读的生产配置文件"
+    missing=1
+  fi
+  if [ -f "$compose_file" ]; then
+    if command -v docker >/dev/null 2>&1; then
+      ok "Docker 可用（检测到私有数据库 Compose 模板）"
+      if docker compose version >/dev/null 2>&1; then
+        ok "Docker Compose 可用"
+      else
+        warn "检测到 Compose 模板，但 docker compose 不可用"
+      fi
+    else
+      warn "检测到私有数据库 Compose 模板，但未找到 Docker；这不影响外部数据库部署"
+    fi
+  fi
+  for template in "$ROOT_DIR/phone-gateway/sms-dashboard.service" "$ROOT_DIR/phone-gateway/rp/nginx-rp.conf"; do
+    if [ -f "$template" ] && grep -Eq '/opt/smsgate-private|works\\.caufo\\.me' "$template"; then
+      warn "部署模板仍含历史示例路径或域名，启用前必须替换：$template"
+    fi
+  done
   cat <<'EOF'
 
 这些项目是生产连接的实际依赖，不是本地预览的必填项：
@@ -343,19 +396,80 @@ PY
   warn "未启用 systemd、未写入 Nginx/Asterisk、未创建或读取任何生产密钥"
 }
 
-android_preflight() {
-  local module="$1" sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-  if ! command -v java >/dev/null 2>&1; then
-    die "Android 构建需要 JDK；当前找不到 java。安装 JDK 17+ 后再重试。"
-  fi
-  if [ -z "$sdk" ] && [ -f "$module/local.properties" ]; then
+android_sdk_path() {
+  local module="${1:-}" sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+  if [ -z "$sdk" ] && [ -n "$module" ] && [ -f "$module/local.properties" ]; then
     sdk="$(sed -n 's/^sdk.dir=//p' "$module/local.properties" | head -1)"
   fi
   if [ -z "$sdk" ]; then
-    for candidate in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+    for candidate in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk" "$HOME/android-sdk" "/opt/android-sdk"; do
       if [ -d "$candidate" ]; then sdk="$candidate"; break; fi
     done
   fi
+  printf '%s\n' "$sdk"
+}
+
+android_java_major() {
+  command -v java >/dev/null 2>&1 || return 1
+  java -version 2>&1 | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p' | head -1
+}
+
+android_check() {
+  local strict=0 install_ready=0 missing=0 sdk module java_major
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --strict) strict=1; shift ;;
+      --install-ready) install_ready=1; shift ;;
+      -h|--help) printf '用法：./install.sh android-check [--strict] [--install-ready]\n'; return 0 ;;
+      *) die "未知参数：$1" ;;
+    esac
+  done
+  step 1 "检查 Android 构建和安装条件"
+  if command -v java >/dev/null 2>&1; then
+    java_major="$(android_java_major || true)"
+    if [ -n "$java_major" ] && [ "$java_major" -ge 17 ] 2>/dev/null; then
+      ok "JDK 可用（Java ${java_major}）"
+    else
+      warn "需要 JDK 17+；当前 Java 版本无法确认或版本过低"
+      missing=1
+    fi
+  else
+    warn "缺少 JDK：找不到 java"
+    missing=1
+  fi
+  module="$ROOT_DIR/device/gsm2sip"
+  [ -d "$module" ] || module="$ROOT_DIR/device/android-sms-gateway"
+  sdk="$(android_sdk_path "$module")"
+  if [ -n "$sdk" ] && [ -d "$sdk" ]; then
+    ok "Android SDK 可用：$sdk"
+    if [ -d "$sdk/platforms" ] && [ -d "$sdk/build-tools" ]; then
+      ok "SDK platforms/build-tools 目录可用"
+    else
+      warn "SDK 缺少 platforms 或 build-tools；Gradle 可能仍会失败"
+      missing=1
+    fi
+  else
+    warn "缺少 Android SDK：请设置 ANDROID_HOME/ANDROID_SDK_ROOT，或在模块 local.properties 指定 sdk.dir"
+    missing=1
+  fi
+  if command -v adb >/dev/null 2>&1; then
+    ok "ADB 可用（安装到实体设备时需要）"
+  elif [ "$install_ready" -eq 1 ]; then
+    warn "缺少 ADB；--install-ready 要求可安装到实体设备"
+    missing=1
+  else
+    warn "未找到 ADB（不影响仅构建 APK；安装到设备前需要）"
+  fi
+  if [ "$strict" -eq 1 ] && [ "$missing" -ne 0 ]; then
+    warn "严格模式：Android 条件不完整，返回非零"
+    return 1
+  fi
+}
+
+android_preflight() {
+  local module="$1" sdk
+  android_check --strict
+  sdk="$(android_sdk_path "$module")"
   [ -n "$sdk" ] && [ -d "$sdk" ] || die "Android 构建需要 Android SDK；请设置 ANDROID_HOME/ANDROID_SDK_ROOT，或在项目中提供 local.properties。"
   ok "Android 构建工具可用：JDK + SDK"
 }
@@ -407,6 +521,7 @@ main() {
     init) init_runtime "$@" ;;
     preview) preview "$@" ;;
     production-check|doctor) production_check "$@" ;;
+    android-check) android_check "$@" ;;
     server) server_stage "$@" ;;
     android-build) android_build "$@" ;;
     test|tests) run_tests ;;
