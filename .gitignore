@@ -17,6 +17,7 @@ test-authorizations/
 # Build products
 .venv/
 .rp-gateway-stage/
+.rp-gateway-runtime/
 .gradle/
 build/
 .build/
