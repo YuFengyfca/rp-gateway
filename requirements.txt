@@ -1,0 +1,6 @@
+# Runtime dependencies for the server-side SMS and Web Push components.
+# Keep secrets and deployment-specific values outside this file.
+# Python 3.9 uses the last release with a universal2 CPython 3.9 wheel.
+cryptography>=42,<43; python_version < "3.10"
+cryptography>=42,<51; python_version >= "3.10"
+pywebpush==2.5.0; python_version >= "3.10"
