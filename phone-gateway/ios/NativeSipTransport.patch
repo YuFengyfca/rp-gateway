@@ -1,0 +1,303 @@
+--- a/include/re_sip.h
++++ b/include/re_sip.h
+@@ -306,6 +306,11 @@
+ 		   const struct sa *dst, char *host, struct mbuf *mb,
+ 		   sip_conn_h *connh, void *arg);
+ void sip_set_trace_handler(struct sip *sip, sip_trace_h *traceh);
++/* Project extension: call before opening connections. The TLS context is borrowed. */
++int sip_set_websock_path(struct sip *sip, const char *path);
++/* Optional fixed WSS gateway for reverse-proxied SIP; call before connecting. */
++int sip_set_websock_gateway(struct sip *sip, const char *hostname, uint16_t port);
++struct tls *sip_transp_tls(struct sip *sip, enum sip_transp tp);
+ 
+ 
+ /* transport */
+--- a/src/sip/sip.h
++++ b/src/sip/sip.h
+@@ -19,6 +19,9 @@
+ 	struct stun *stun;
+ 	struct websock *websock;
+ 	char *software;
++	char *websock_path;
++	char *websock_gateway;
++	uint16_t websock_gateway_port;
+ 	sip_exit_h *exith;
+ 	sip_trace_h *traceh;
+ 	void *arg;
+--- a/src/sip/sip.c
++++ b/src/sip/sip.c
+@@ -82,6 +82,8 @@
+ 	list_flush(&sip->lsnrl);
+ 
+ 	mem_deref(sip->software);
++	mem_deref(sip->websock_path);
++	mem_deref(sip->websock_gateway);
+ 	mem_deref(sip->dnsc);
+ 	mem_deref(sip->stun);
+ 
+--- a/src/sip/transp.c
++++ b/src/sip/transp.c
+@@ -85,6 +85,8 @@
+ 
+ 	enum sip_transp tp;
+ 	struct websock_conn *websock_conn;
++	struct http_cli *ws_http_cli;
++	char *ws_host;
+ };
+ 
+ 
+@@ -137,6 +139,8 @@
+ 	mem_deref(conn->tc);
+ 	mem_deref(conn->mb);
+ 	mem_deref(conn->websock_conn);
++	mem_deref(conn->ws_http_cli);
++	mem_deref(conn->ws_host);
+ }
+ 
+ 
+@@ -249,30 +253,36 @@
+ }
+ 
+ 
++struct ws_gateway_lookup {
++    const char *host;
++    enum sip_transp tp;
++};
++
++static bool ws_gateway_match(struct le *le, void *arg)
++{
++    const struct sip_conn *conn = le->data;
++    const struct ws_gateway_lookup *lookup = arg;
++    return conn->tp == lookup->tp && !str_casecmp(conn->ws_host, lookup->host);
++}
++
+ static struct sip_conn *ws_conn_find(struct sip *sip, const struct sa *paddr,
+-				     enum sip_transp tp)
+-{
+-	struct le *le;
+-	(void) tp;
+-
+-	le = list_head(hash_list(sip->ht_conn, sa_hash(paddr, SA_ALL)));
+-
+-	for (; le; le = le->next) {
+-
+-		struct sip_conn *conn = le->data;
+-
+-		/* if (tp != conn->tp)
+-		   continue; */
+-
+-		if (!sa_cmp(&conn->paddr, paddr, SA_ALL))
+-			continue;
+-
+-		return conn;
+-	}
+-
+-	return NULL;
+-}
+-
++                                     enum sip_transp tp, const char *host)
++{
++    struct le *le;
++    if (sip->websock_gateway) {
++        struct ws_gateway_lookup lookup = {host ? host : "", tp};
++        le = hash_apply(sip->ht_conn, ws_gateway_match, &lookup);
++        return le ? le->data : NULL;
++    }
++    le = list_head(hash_list(sip->ht_conn, sa_hash(paddr, SA_ALL)));
++    for (; le; le = le->next) {
++        struct sip_conn *conn = le->data;
++        if (tp != conn->tp || str_casecmp(conn->ws_host, host ? host : "")) continue;
++        if (!sa_cmp(&conn->paddr, paddr, SA_ALL)) continue;
++        return conn;
++    }
++    return NULL;
++}
+ 
+ static void conn_close(struct sip_conn *conn, int err)
+ {
+@@ -1016,7 +1026,13 @@
+ 	struct sip_transport *transp;
+ 	enum sip_transp tp;
+ 	const char *prefix;
+-	char ws_uri[256];
++	char ws_uri[768];
++	const char *path = sip->websock_path ? sip->websock_path : "/";
++	struct sa host_address;
++	unsigned gateway_port = sip->websock_gateway ? sip->websock_gateway_port : sa_port(dst);
++	if (sip->websock_gateway) { host = sip->websock_gateway; secure = true; }
++	bool named = str_isset(host) && sa_set_str(&host_address, host, 0);
++	int uri_length;
+ 	int err = 0;
+ 
+ #ifndef USE_TLS
+@@ -1032,7 +1048,7 @@
+ 		tp = SIP_TRANSP_WS;
+ 	}
+ 
+-	conn = ws_conn_find(sip, dst, tp);
++	conn = ws_conn_find(sip, dst, tp, host);
+ 	if (conn) {
+ 		if (!conn->established)
+ 			goto enqueue;
+@@ -1063,28 +1079,32 @@
+ 	conn->sip   = sip;
+ 	conn->tp    = tp;
+ 
+-	/* TODO: how to select ports of outbound SIP/WS proxy ?
+-	 * TODO: http url path "test" is temp, add config
+-	 */
+-
+-	/* Use port if specified, otherwise use default HTTP/HTTPS ports */
+-	if (sa_port(dst)) {
+-		if (re_snprintf(ws_uri, sizeof(ws_uri),
+-				"%s://%J/", prefix, dst) < 0) {
+-			err = ENOMEM;
+-			goto out;
+-		}
+-	}
+-	else {
+-		if (re_snprintf(ws_uri, sizeof(ws_uri),
+-				"%s://%j/", prefix, dst) < 0) {
+-			err = ENOMEM;
+-			goto out;
+-		}
+-	}
+-
+-	if (!transp->http_cli) {
+-		err = http_client_alloc(&transp->http_cli, sip->dnsc);
++	err = str_dup(&conn->ws_host, host ? host : "");
++	if (err) goto out;
++	/* Preserve the DNS authority for HTTP routing as well as TLS identity. */
++	if (named) {
++		for (const char *p = host; *p; ++p) {
++			if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
++			      (*p >= '0' && *p <= '9') || *p == '.' || *p == '-')) {
++				err = EINVAL; goto out;
++			}
++		}
++		if (gateway_port)
++			uri_length = re_snprintf(ws_uri, sizeof(ws_uri), "%s://%s:%u%s",
++			                         prefix, host, gateway_port, path);
++		else
++			uri_length = re_snprintf(ws_uri, sizeof(ws_uri), "%s://%s%s", prefix, host, path);
++	}
++	else if (sa_port(dst))
++		uri_length = re_snprintf(ws_uri, sizeof(ws_uri), "%s://%J%s", prefix, dst, path);
++	else
++		uri_length = re_snprintf(ws_uri, sizeof(ws_uri), "%s://%j%s", prefix, dst, path);
++	if (uri_length < 0 || (size_t)uri_length >= sizeof(ws_uri)) {
++		err = ENOMEM; goto out;
++	}
++
++	if (!conn->ws_http_cli) {
++		err = http_client_alloc(&conn->ws_http_cli, sip->dnsc);
+ 		if (err) {
+ 			re_fprintf(stderr, "transp: could not create"
+ 				   " http client (%m)\n", err);
+@@ -1092,25 +1112,21 @@
+ 		}
+ #ifdef USE_TLS
+ 		if (transp->tls)
+-			http_client_set_tls(transp->http_cli, transp->tls);
++			http_client_set_tls(conn->ws_http_cli, transp->tls);
+ #endif
+ 	}
+ 
+ #ifdef USE_TLS
+-	/* The websock URI is built from the resolved address, so the server
+-	   identity must be verified against the hostname. The HTTP client is
+-	   allocated once per transport and reused, hence the name is updated
+-	   (or cleared) for every new connection. */
++	/* HTTP authority and TLS identity both use the requested DNS name.
++	   Each WebSocket connection owns its HTTP client, so simultaneous
++	   connections cannot replace each other's verification name.
++	   Numeric-address connections clear the DNS-name override. */
+ 	if (secure) {
+ 		struct pl hostpl;
+-		struct sa tmpsa;
+-		bool named;
+-
+-		named = str_isset(host) && 0 != sa_set_str(&tmpsa, host, 0);
+ 		if (named)
+ 			pl_set_str(&hostpl, host);
+ 
+-		err = http_client_set_tls_hostname(transp->http_cli,
++		err = http_client_set_tls_hostname(conn->ws_http_cli,
+ 						   named ? &hostpl : NULL);
+ 		if (err)
+ 			goto out;
+@@ -1119,7 +1135,7 @@
+ 
+ 	re_printf("websock: connecting to '%s'\n", ws_uri);
+ 	err = websock_connect(&conn->websock_conn, sip->websock,
+-			      transp->http_cli, ws_uri, 15000,
++			      conn->ws_http_cli, ws_uri, 15000,
+ 			      websock_estab_handler, websock_recv_handler,
+ 			      websock_close_handler, conn,
+ 			      "Sec-WebSocket-Protocol: sip\r\n");
+@@ -2078,3 +2094,65 @@
+ 
+ 	return 0;
+ }
++
++
++static bool websock_any_connection(struct le *le, void *arg)
++{
++    (void)le; (void)arg;
++    return true;
++}
++
++int sip_set_websock_path(struct sip *sip, const char *path)
++{
++    char *copy = NULL;
++    int err;
++    if (!sip || !path || path[0] != '/' || str_len(path) > 255) return EINVAL;
++    for (const unsigned char *p = (const unsigned char *)path; *p; ++p) {
++        if (*p <= 32 || *p >= 127 || *p == '#' || *p == '?' || *p == '\\') return EINVAL;
++    }
++    if (hash_apply(sip->ht_conn, websock_any_connection, NULL)) return EBUSY;
++    err = str_dup(&copy, path);
++    if (err) return err;
++    mem_deref(sip->websock_path);
++    sip->websock_path = copy;
++    return 0;
++}
++
++struct tls *sip_transp_tls(struct sip *sip, enum sip_transp tp)
++{
++    struct le *le;
++    if (!sip || (tp != SIP_TRANSP_TLS && tp != SIP_TRANSP_WSS)) return NULL;
++    for (le = sip->transpl.head; le; le = le->next) {
++        struct sip_transport *transport = le->data;
++        if (transport->tp == tp && transport->tls) return transport->tls;
++    }
++    return NULL;
++}
++
++
++int sip_set_websock_gateway(struct sip *sip, const char *hostname, uint16_t port)
++{
++    struct sa numeric;
++    char *copy = NULL;
++    int err;
++    size_t length;
++    if (!sip || !hostname || !(length = str_len(hostname)) || length > 253 || !port)
++        return EINVAL;
++    /* A reverse proxy is named explicitly; numeric SIP Contact addresses must
++       never replace its HTTP authority or system-trust verification identity. */
++    if (!sa_set_str(&numeric, hostname, 0)) return EINVAL;
++    if (hostname[0] == '.' || hostname[0] == '-' || hostname[length-1] == '.' || hostname[length-1] == '-')
++        return EINVAL;
++    for (const char *p = hostname; *p; ++p) {
++        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '.' || *p == '-')) return EINVAL;
++        if (*p == '.' && (p[1] == '.' || p[1] == '-')) return EINVAL;
++        if (*p == '-' && p[1] == '.') return EINVAL;
++    }
++    if (hash_apply(sip->ht_conn, websock_any_connection, NULL)) return EBUSY;
++    err = str_dup(&copy, hostname);
++    if (err) return err;
++    mem_deref(sip->websock_gateway);
++    sip->websock_gateway = copy;
++    sip->websock_gateway_port = port;
++    return 0;
++}

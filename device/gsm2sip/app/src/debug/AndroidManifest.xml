@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A shell/system-only, debug-build internal SIP check. It never
+             changes the saved gateway account or opens cellular/audio APIs. -->
+        <receiver android:name=".diagnostics.SipMediaSelfCheckReceiver"
+            android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

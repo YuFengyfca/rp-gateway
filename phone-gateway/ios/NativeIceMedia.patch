@@ -1,0 +1,15 @@
+--- a/src/stream.c
++++ b/src/stream.c
+@@ -871,7 +871,11 @@
+ 	rtprecv_enable_mux(s->rx, s->rtcp_mux);
+ 
+ 	mtx_lock(s->tx.lock);
+-	if (bundle_state(stream_bundle(s)) != BUNDLE_MUX) {
++	/* An SDP default is not a nominated ICE route. Re-INVITE answers may
++	 * retain a private default even after ICE selects its public mapping.
++	 * STUN/non-ICE sessions keep the original SDP update behavior. */
++	if (bundle_state(stream_bundle(s)) != BUNDLE_MUX &&
++	    !(s->mnat && s->mnat->wait_connected && s->mnat_connected)) {
+ 		sa_cpy(&s->tx.raddr_rtp, sdp_media_raddr(s->sdp));
+ 
+ 		if (s->rtcp_mux)

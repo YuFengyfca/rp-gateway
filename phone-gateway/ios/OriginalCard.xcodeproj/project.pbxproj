@@ -1,0 +1,67 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  A10000000000000000000100 = {isa = PBXBuildFile; fileRef = A10000000000000000000101;};
+  A10000000000000000000101 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCallClient.swift; sourceTree = "<group>";};
+  A10000000000000000000102 = {isa = PBXBuildFile; fileRef = A10000000000000000000103;};
+  A10000000000000000000103 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeGatewayConnection.swift; sourceTree = "<group>";};
+  A10000000000000000000104 = {isa = PBXBuildFile; fileRef = A10000000000000000000105;};
+  A10000000000000000000105 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAppleAudioDriver.swift; sourceTree = "<group>";};
+  A10000000000000000000106 = {isa = PBXBuildFile; fileRef = A10000000000000000000107;};
+  A10000000000000000000107 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAudioSession.swift; sourceTree = "<group>";};
+  A10000000000000000000108 = {isa = PBXBuildFile; fileRef = A10000000000000000000109;};
+  A10000000000000000000109 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSystemCalls.swift; sourceTree = "<group>";};
+  A1000000000000000000010A = {isa = PBXBuildFile; fileRef = A1000000000000000000010B;};
+  A1000000000000000000010B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCallKitProvider.swift; sourceTree = "<group>";};
+  A1000000000000000000010C = {isa = PBXBuildFile; fileRef = A1000000000000000000010D;};
+  A1000000000000000000010D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePhoneModel.swift; sourceTree = "<group>";};
+  A1000000000000000000010E = {isa = PBXBuildFile; fileRef = A1000000000000000000010F;};
+  A1000000000000000000010F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePhoneView.swift; sourceTree = "<group>";};
+  A00000000000000000000001 = {isa = PBXBuildFile; fileRef = A00000000000000000000004;};
+  A00000000000000000000002 = {isa = PBXBuildFile; fileRef = A00000000000000000000005;};
+  A00000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayAPI.swift; sourceTree = "<group>";};
+  A00000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalCardApp.swift; sourceTree = "<group>";};
+  A00000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+  A00000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OriginalCard.app; sourceTree = BUILT_PRODUCTS_DIR;};
+  A00000000000000000000008 = {isa = PBXGroup; children = (A00000000000000000000004, A00000000000000000000005, A00000000000000000000006, A10000000000000000000101, A10000000000000000000103, A10000000000000000000105, A10000000000000000000107, A10000000000000000000109, A1000000000000000000010B, A1000000000000000000010D, A1000000000000000000010F, A00000000000000000000009); sourceTree = "<group>";};
+  A00000000000000000000009 = {isa = PBXGroup; children = (A00000000000000000000007); name = Products; sourceTree = "<group>";};
+  A00000000000000000000010 = {
+   isa = PBXProject;
+   attributes = {LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; TargetAttributes = {A00000000000000000000011 = {CreatedOnToolsVersion = 16.0; ProvisioningStyle = Automatic;};};};
+   buildConfigurationList = A00000000000000000000020;
+   compatibilityVersion = "Xcode 14.0";
+   developmentRegion = en;
+   hasScannedForEncodings = 0;
+   knownRegions = (en, Base, "zh-Hans");
+   mainGroup = A00000000000000000000008;
+   productRefGroup = A00000000000000000000009;
+   projectDirPath = "";
+   projectRoot = "";
+   targets = (A00000000000000000000011);
+  };
+  A00000000000000000000011 = {
+   isa = PBXNativeTarget;
+   buildConfigurationList = A00000000000000000000023;
+   buildPhases = (A00000000000000000000016, A00000000000000000000017, A00000000000000000000018);
+   buildRules = ();
+   dependencies = ();
+   name = OriginalCard;
+   productName = OriginalCard;
+   productReference = A00000000000000000000007;
+   productType = "com.apple.product-type.application";
+  };
+  A00000000000000000000016 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000001, A00000000000000000000002, A10000000000000000000100, A10000000000000000000102, A10000000000000000000104, A10000000000000000000106, A10000000000000000000108, A1000000000000000000010A, A1000000000000000000010C, A1000000000000000000010E); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000017 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000018 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000020 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000021, A00000000000000000000022); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+  A00000000000000000000021 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; DEBUG_INFORMATION_FORMAT = dwarf; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;};};
+  A00000000000000000000022 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O";};};
+  A00000000000000000000023 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000024, A00000000000000000000025); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+  A00000000000000000000024 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = Info.plist; MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = selfhost.originalcard; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 6.0; OTHER_LDFLAGS = ("$(inherited)", "$(NATIVE_LIBRARY_DIR)/libOriginalCardNative.a", "-lresolv", "-lz", "-framework", AudioToolbox, "-framework", AVFAudio, "-framework", CallKit, "-framework", SystemConfiguration, "-framework", CoreFoundation, "-framework", Security); OTHER_SWIFT_FLAGS = ("$(inherited)", "-Xcc", "-fmodule-map-file=$(SRCROOT)/NativeCall.modulemap"); SWIFT_STRICT_CONCURRENCY = complete; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1;};};
+  A00000000000000000000025 = {isa = XCBuildConfiguration; name = Release; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = Info.plist; MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = selfhost.originalcard; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 6.0; OTHER_LDFLAGS = ("$(inherited)", "$(NATIVE_LIBRARY_DIR)/libOriginalCardNative.a", "-lresolv", "-lz", "-framework", AudioToolbox, "-framework", AVFAudio, "-framework", CallKit, "-framework", SystemConfiguration, "-framework", CoreFoundation, "-framework", Security); OTHER_SWIFT_FLAGS = ("$(inherited)", "-Xcc", "-fmodule-map-file=$(SRCROOT)/NativeCall.modulemap"); SWIFT_STRICT_CONCURRENCY = complete; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1;};};
+ };
+ rootObject = A00000000000000000000010;
+}

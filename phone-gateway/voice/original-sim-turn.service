@@ -1,0 +1,25 @@
+[Unit]
+Description=Original SIM authenticated browser TURN TCP relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=turnserver
+Group=turnserver
+ExecStart=/usr/bin/turnserver -c /opt/original-sim-voice/turn.conf
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=original-sim-turn
+RuntimeDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

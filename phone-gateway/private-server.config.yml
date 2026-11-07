@@ -1,0 +1,26 @@
+# Reviewed against SMSGate Server 061e04c03b0b08ffe361f980f4551cadc15c48c3.
+# Secrets are supplied by the private Compose environment file.
+gateway:
+  mode: private
+  # Never leave this blank: the upstream client then falls back to the public URL.
+  # SSE devices need no upstream push. Unexpected FCM tokens must fail locally.
+  upstream_url: http://127.0.0.1:9
+http:
+  listen: 0.0.0.0:3000
+  openapi:
+    enabled: false
+database:
+  host: db
+  port: 3306
+  user: sms
+  database: sms
+  timezone: UTC
+  debug: false
+  max_open_conns: 4
+  max_idle_conns: 2
+sse:
+  keep_alive_period_seconds: 15
+cache:
+  url: memory://
+pubsub:
+  url: memory://

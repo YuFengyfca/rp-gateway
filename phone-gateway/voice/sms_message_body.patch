@@ -1,0 +1,90 @@
+--- a/res/res_pjsip_messaging.c
++++ b/res/res_pjsip_messaging.c
+@@ -134,7 +134,7 @@
+ const pjsip_method pjsip_message_method = {PJSIP_OTHER_METHOD, {"MESSAGE", 7} };
+ 
+ #define MAX_HDR_SIZE 512
+-#define MAX_BODY_SIZE 1024
++#define MAX_BODY_SIZE 65536
+ #define MAX_USER_SIZE 128
+ 
+ static struct ast_taskprocessor *message_serializer;
+@@ -496,7 +496,18 @@
+ 		res |= ast_msg_set_var(msg, "PJSIP_ENDPOINT", endpt->id.self.name.str);
+ 	}
+ 
+-	res |= headers_to_vars(rdata, msg);
++	if (!strcmp(ast_sorcery_object_get_id(endpt), "gsmgateway") && rdata->msg_info.msg->body) {
++        const char *body_start = rdata->msg_info.msg->body->data;
++        size_t tail = 0;
++        if ((uintptr_t) body_start >= (uintptr_t) rdata->pkt_info.packet &&
++            (uintptr_t) body_start <= (uintptr_t) rdata->pkt_info.packet + rdata->pkt_info.len) {
++            tail = (uintptr_t) rdata->pkt_info.packet + rdata->pkt_info.len - (uintptr_t) body_start;
++        }
++        ast_log(LOG_NOTICE, "rp-sms transport bodyBytes=%u wireTailBytes=%zu declaredBytes=%ld\n",
++                (unsigned) rdata->msg_info.msg->body->len, tail,
++                rdata->msg_info.clen ? (long) rdata->msg_info.clen->len : -1L);
++    }
++    res |= headers_to_vars(rdata, msg);
+ 
+ 	return !res ? PJSIP_SC_OK : PJSIP_SC_INTERNAL_SERVER_ERROR;
+ }
+@@ -944,6 +955,41 @@
+ 	.on_rx_request = module_on_rx_request,
+ };
+ 
++/* Encode actual message fields with an exact base64 allocation; the
++ * historical BASE64_ENCODE read2 path can drop the last UTF-8 bytes. */
++static int rp_sms_field_read(struct ast_channel *chan, const char *cmd, char *data,
++                            struct ast_str **value, ssize_t maxlen)
++{
++    const char *allowed[] = {"MESSAGE(body)", "MESSAGE_DATA(X-SMS-From)",
++        "MESSAGE_DATA(X-SMS-Id)", "MESSAGE_DATA(X-SMS-Received)",
++        "MESSAGE_DATA(X-SMS-Parts)", "MESSAGE_DATA(X-SMS-Sim-Slot)",
++        "MESSAGE_DATA(X-SMS-Event)", "MESSAGE_DATA(X-SMS-Status)"};
++    char *raw;
++    size_t i, size, encoded;
++    int result;
++    for (i=0; i<ARRAY_LEN(allowed); ++i) {
++        if (data && !strcmp(data, allowed[i])) { break; }
++    }
++    if (i == ARRAY_LEN(allowed) || !(raw=ast_calloc(1,MAX_BODY_SIZE))) { return -1; }
++    result=ast_func_read(chan,data,raw,MAX_BODY_SIZE);
++    if (!result) {
++        size=strlen(raw);
++        encoded=((size+2)/3)*4+1;
++        if (ast_str_make_space(value,encoded)) { result=-1; }
++        else {
++            ast_base64encode(ast_str_buffer(*value),(const unsigned char *)raw,size,ast_str_size(*value));
++            ast_str_update(*value);
++        }
++    }
++    ast_free(raw);
++    return result;
++}
++static struct ast_custom_function rp_sms_body_function = {
++    .name = "RP_SMS_FIELD_B64",
++    .read2 = rp_sms_field_read,
++};
++static int unload_module(void);
++
+ static int load_module(void)
+ {
+ 	if (ast_sip_register_service(&messaging_module) != PJ_SUCCESS) {
+@@ -971,11 +1017,16 @@
+ 	}
+ 
+ 	ast_sip_session_register_supplement(&messaging_supplement);
++	if (ast_custom_function_register(&rp_sms_body_function)) {
++		unload_module();
++		return AST_MODULE_LOAD_DECLINE;
++	}
+ 	return AST_MODULE_LOAD_SUCCESS;
+ }
+ 
+ static int unload_module(void)
+ {
++	ast_custom_function_unregister(&rp_sms_body_function);
+ 	ast_sip_session_unregister_supplement(&messaging_supplement);
+ 	ast_msg_tech_unregister(&msg_tech);
+ 	ast_sip_unregister_service(&messaging_module);

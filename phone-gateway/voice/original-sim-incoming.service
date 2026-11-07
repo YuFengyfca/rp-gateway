@@ -1,0 +1,23 @@
+[Unit]
+Description=Original SIM incoming call notifications
+After=network-online.target asterisk.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/original-sim-voice
+ExecStart=/opt/original-sim-voice/push-venv/bin/python /opt/original-sim-voice/incoming_push.py serve
+Restart=on-failure
+RestartSec=3
+UMask=0077
+RuntimeDirectory=original-sim-incoming
+RuntimeDirectoryMode=0755
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/original-sim-voice/push-state
+
+[Install]
+WantedBy=multi-user.target

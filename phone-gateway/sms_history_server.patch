@@ -1,0 +1,133 @@
+--- a/internal/sms-gateway/handlers/messages/params.go
++++ b/internal/sms-gateway/handlers/messages/params.go
+@@ -48,6 +48,7 @@
+ 	}
+ 
+ 	options.Limit = lo.FromPtrOr(p.Limit, int(defaultLimit))
++	options.Offset = lo.FromPtr(p.Offset)
+ 
+ 	if p.Sort != nil {
+ 		switch *p.Sort {
+--- a/internal/sms-gateway/handlers/messages/3rdparty.go
++++ b/internal/sms-gateway/handlers/messages/3rdparty.go
+@@ -226,7 +226,7 @@
+ 
+ 	c.Set("X-Total-Count", strconv.Itoa(int(total)))
+ 	return c.JSON(
+-		slices.Map(messages, converters.MessageStateToDTO),
++		slices.Map(messages, converters.MessageHistoryToDTO),
+ 	)
+ }
+ 
+--- a/internal/sms-gateway/handlers/messages/3rdparty_test.go
++++ b/internal/sms-gateway/handlers/messages/3rdparty_test.go
+@@ -146,3 +146,16 @@
+ 		})
+ 	}
+ }
++
++func TestHistoryOptionsForwardPagination(t *testing.T) {
++	offset, limit := 7, 2
++	params := thirdPartyGetQueryParams{}
++	params.Offset = &offset
++	params.Limit = &limit
++	options := params.ToOptions()
++	require.Equal(t, offset, options.Offset)
++	require.Equal(t, limit, options.Limit)
++	require.True(t, options.WithRecipients)
++	require.True(t, options.WithStates)
++	require.Zero(t, (&thirdPartyGetQueryParams{}).ToOptions().Offset)
++}
+--- a/internal/sms-gateway/handlers/converters/messages.go
++++ b/internal/sms-gateway/handlers/converters/messages.go
+@@ -3,6 +3,7 @@
+ import (
+ 	"github.com/android-sms-gateway/client-go/smsgateway"
+ 	"github.com/android-sms-gateway/server/internal/sms-gateway/modules/messages"
++	"time"
+ )
+ 
+ func MessageToMobileDTO(m messages.Message) smsgateway.MobileMessage {
+@@ -61,3 +62,15 @@
+ 		HashedMessage: state.HashedContent,
+ 	}
+ }
++
++// MessageHistoryItem adds immutable routing metadata to the read-only list.
++// Existing enqueue and state-response shapes are unchanged.
++type MessageHistoryItem struct {
++	smsgateway.MessageState
++	CreatedAt time.Time `json:"createdAt"`
++	SimNumber *uint8    `json:"simNumber,omitempty"`
++}
++
++func MessageHistoryToDTO(state messages.MessageState) MessageHistoryItem {
++	return MessageHistoryItem{MessageState: MessageStateToDTO(state), CreatedAt: state.CreatedAt, SimNumber: state.SimNumber}
++}
+--- a/internal/sms-gateway/handlers/converters/messages_test.go
++++ b/internal/sms-gateway/handlers/converters/messages_test.go
+@@ -1,6 +1,8 @@
+ package converters_test
+ 
+ import (
++	"encoding/json"
++	"strings"
+ 	"testing"
+ 	"time"
+ 
+@@ -175,3 +177,33 @@
+ 		})
+ 	}
+ }
++
++func TestHistoryMetadataDoesNotChangeStateDTO(t *testing.T) {
++	slot := uint8(2)
++	state := messages.MessageState{CreatedAt: time.Date(2026, 10, 17, 1, 2, 3, 0, time.UTC), SimNumber: &slot}
++	state.ID = "fixture"
++	state.TextContent = &smsgateway.TextMessage{Text: "fixture body"}
++	data, err := json.Marshal(converters.MessageHistoryToDTO(state))
++	if err != nil {
++		t.Fatal(err)
++	}
++	var got map[string]interface{}
++	if err = json.Unmarshal(data, &got); err != nil {
++		t.Fatal(err)
++	}
++	if got["createdAt"] != "2026-10-17T01:02:03Z" || got["simNumber"] != float64(2) {
++		t.Fatalf("lost history metadata: %s", data)
++	}
++	if got["id"] != "fixture" {
++		t.Fatal("lost original state identity")
++	}
++	old, err := json.Marshal(converters.MessageStateToDTO(state))
++	if err != nil || strings.Contains(string(old), "simNumber") || strings.Contains(string(old), "createdAt") {
++		t.Fatal("legacy state response changed")
++	}
++	state.SimNumber = nil
++	data, err = json.Marshal(converters.MessageHistoryToDTO(state))
++	if err != nil || strings.Contains(string(data), "simNumber") {
++		t.Fatal("unknown SIM must stay unknown")
++	}
++}
+--- a/internal/sms-gateway/modules/messages/domain.go
++++ b/internal/sms-gateway/modules/messages/domain.go
+@@ -54,6 +54,8 @@
+ }
+ 
+ type MessageState struct {
++	CreatedAt time.Time `json:"createdAt"`
++	SimNumber *uint8    `json:"simNumber,omitempty"`
+ 	MessageStateInput
+ 	MessageStateContent
+ 
+--- a/internal/sms-gateway/modules/messages/models.go
++++ b/internal/sms-gateway/modules/messages/models.go
+@@ -216,6 +216,8 @@
+ 	}
+ 
+ 	return &MessageState{
++		CreatedAt: m.CreatedAt,
++		SimNumber: m.SimNumber,
+ 		MessageStateInput: MessageStateInput{
+ 			ID:    m.ExtID,
+ 			State: m.State,

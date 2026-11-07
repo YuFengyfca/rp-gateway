@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>原卡电话</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <style>
+:root{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111;background:#fff;--surface:#fff;--canvas:#fff;--line:#e5e5ea;--muted:#85858b;--accent:#007aff;--green:#34c759;--danger:#ff3b30;--key:#f2f2f7;--glass:rgba(250,250,252,.86);--phone-viewport:100vh;--motion-spring:cubic-bezier(.22,1,.36,1);--dial-key:clamp(44px,calc((var(--phone-viewport) - 350px)/4),74px);--dial-gap:clamp(8px,1.9vh,20px)}
+*{box-sizing:border-box}html{height:100%;overflow:hidden;-webkit-text-size-adjust:100%}body{position:relative;max-width:620px;height:var(--phone-viewport);margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 20px calc(86px + env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}main{flex:1;min-height:0;position:relative}button,input,textarea,select{font:inherit;-webkit-appearance:none;appearance:none}button{cursor:pointer;border:0;color:inherit;background:transparent;touch-action:manipulation}button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}h1{font-size:34px;letter-spacing:-1px;margin:0;font-weight:750}h2{font-size:20px;margin:0 0 16px}p{margin:8px 0}body>header{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:44px;margin-bottom:10px}.eyebrow{font-size:12px;color:var(--muted)}.account{position:relative}.account summary{list-style:none;width:44px;height:44px;border-radius:50%;background:var(--surface);display:grid;place-items:center;color:var(--accent);cursor:pointer}.account summary::-webkit-details-marker{display:none}.account-menu{position:absolute;z-index:8;right:0;top:50px;width:238px;max-height:calc(var(--phone-viewport) - 100px);overflow:auto;border:1px solid var(--line);background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:22px;padding:12px;box-shadow:0 12px 40px #0002}.account-menu button{display:block;width:100%;text-align:left;padding:11px;border-radius:10px}.account-menu .status{font-size:13px;padding:0 10px}.status{color:var(--muted);font-size:13px;margin:8px 0}.status:empty{display:none}.error{color:var(--danger)}.good{color:#248a3d}.card{background:var(--surface);border-radius:24px;padding:20px;margin:14px 0}label{display:block;font-size:14px;color:var(--muted);margin:15px 0}input,textarea,select{width:100%;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:7px}input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:2px}.primary{color:white;background:var(--accent);border-radius:14px;padding:13px 20px;font-weight:600}.secondary,.back{color:var(--accent);padding:10px 8px;border-radius:12px;min-height:44px}.danger{color:var(--danger);padding:12px}.row{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}.row.between h2{margin:0}
+#phonePanel{height:100%;min-height:0;display:flex;flex-direction:column;position:relative}.phone-surface{width:100%;max-width:390px;flex:1;min-height:0;display:flex;margin:0 auto;text-align:center}#dial{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:0;margin:0;background:transparent}.number-wrap{position:relative;flex:none;height:58px;display:grid;place-items:center}#number{background:transparent;border:0;font-size:34px;letter-spacing:.4px;text-align:center;padding:0;margin:0;width:100%;height:100%;outline:0;caret-color:transparent;-webkit-user-select:none;user-select:none;cursor:pointer}#number::placeholder{font-size:25px;color:#aaa}#number:disabled{opacity:1;-webkit-text-fill-color:currentColor}.number-menu{position:absolute;z-index:6;bottom:calc(100% + 6px);display:flex;gap:0;align-items:center;background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid var(--line);box-shadow:0 8px 24px #0002;border-radius:16px;padding:3px}.number-menu button{min-width:68px;min-height:44px;color:var(--accent)}.number-menu button+button{border-left:1px solid var(--line)}#callDuration{flex:none;font-size:21px;font-variant-numeric:tabular-nums;color:var(--muted);height:28px;line-height:28px}#callStatus{text-align:center;flex:none;max-height:36px;overflow:auto;margin:0;line-height:18px}
+.dial-grid,#keypad{display:grid;grid-template-columns:repeat(3,var(--dial-key));grid-auto-rows:var(--dial-key);gap:var(--dial-gap) clamp(20px,7vw,40px);width:max-content;max-width:100%;margin:0 auto;flex:none;justify-content:center}.dial-grid button,#keypad button{width:var(--dial-key);height:var(--dial-key);padding:0;border-radius:50%;font-size:calc(var(--dial-key)*.52);font-weight:400;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ededee;border:0;box-shadow:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.key-digit{display:block;line-height:1}.dial-grid small{font-size:calc(var(--dial-key)*.14);letter-spacing:1.5px;font-weight:650;line-height:1;margin-top:4px;min-height:calc(var(--dial-key)*.125)}.dial-grid button.symbol small{display:none}.dial-grid button.symbol .key-digit{line-height:1;transform:translateY(1px)}.dial-grid button[data-dial="*"] .key-digit{font-size:1.16em;transform:translateY(.13em)}.dial-actions{display:grid;grid-template-columns:repeat(3,var(--dial-key));column-gap:clamp(20px,7vw,40px);align-items:center;justify-content:center;width:max-content;max-width:100%;margin:6px auto 0;flex:none}.call-round{width:var(--dial-key);height:var(--dial-key);min-width:44px;min-height:44px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;padding:0;box-shadow:none}.call-round svg{width:43%;height:43%;fill:currentColor;stroke-width:1.2}.call-round.end{background:var(--danger);grid-column:2}.call-round .caption{display:none}.delete{display:grid;place-items:center;width:var(--dial-key);height:var(--dial-key);min-height:48px;min-width:48px;padding:8px;color:#111}.delete svg{width:36px;height:28px;fill:var(--line);stroke:none}.delete svg .cross{fill:none;stroke:currentColor;stroke-width:2.3}
+#callControls{flex:none;display:flex;flex-direction:column;gap:12px}#callControls>.row{gap:24px;flex-wrap:nowrap}#callControls>.row button{width:108px;min-height:62px;background:var(--key);border-radius:32px}#callControls button[aria-pressed=true]{background:var(--accent);color:white}#digits{height:20px;line-height:20px;letter-spacing:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#digits:empty{display:none}#controlStatus{margin:0;max-height:36px;overflow:auto}#dial:has(#keypad:not([hidden])){--dial-key:clamp(38px,calc((var(--phone-viewport) - 388px)/4),62px);--dial-gap:8px;gap:8px}#dial:has(#keypad:not([hidden])) .number-wrap{height:40px}#dial:has(#keypad:not([hidden])) #number{font-size:28px}#dial:has(#keypad:not([hidden])) #callControls{gap:8px}#dial:has(#keypad:not([hidden])) #callControls>.row button{min-height:44px}
+#incoming{position:absolute;z-index:2;top:50%;left:0;right:0;transform:translateY(-50%);text-align:center;padding:32px 20px;margin:0;box-shadow:0 10px 40px #0001}#caller{font-size:27px;margin:16px 0 28px}#incoming .primary{background:var(--green);min-width:110px}#incoming .danger{background:var(--danger);color:white;border-radius:14px;min-width:110px}#phonePanel:has(#incoming:not([hidden])) .phone-surface{visibility:hidden;pointer-events:none}#login{margin:auto 0;padding:26px 22px}#phonePanel:has(#loginForm:not([hidden])){overflow:auto}
+.bottom-tabs{position:absolute;bottom:0;left:0;right:0;display:flex;padding:7px 20px max(9px,env(safe-area-inset-bottom));background:var(--canvas);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;z-index:4;isolation:isolate}.bottom-tabs::before{display:none}.bottom-tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px 12px;color:var(--muted);font-size:11px;font-weight:500;min-height:47px;border-radius:14px}.bottom-tabs button svg{width:25px;height:25px;stroke-width:1.8}.bottom-tabs button[aria-selected=true]{color:var(--accent)}.bottom-tabs button[aria-selected=true] svg{fill:currentColor;stroke-width:1}svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#smsPanel,#smsInbox,#smsCompose{height:100%;min-height:0;display:flex;flex-direction:column}#smsInbox>.row{flex:none}.compose-toggle{color:var(--accent);font-size:16px;padding:8px;min-height:44px}.search{background:var(--key);border:0;border-radius:11px;margin:8px 0 12px;flex:none;padding:10px 14px}#messageStatus{flex:none}#messageScroll,#messageDetail{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}#messageScroll{margin:0 -8px;padding:0 8px}#messageList{margin:0}.message{width:100%;display:flex;gap:12px;align-items:center;text-align:left;padding:16px 0;border-bottom:0;position:relative}.avatar{width:48px;height:48px;border-radius:50%;flex:none;background:linear-gradient(#bdcbdc,#8994bf);color:white;display:grid;place-items:center}.avatar svg{width:34px;height:34px;fill:white;stroke:none}.message-copy{min-width:0;flex:1}.message-head{display:flex;align-items:center;gap:6px}.message strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.message time{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}.message p{color:var(--muted);font-size:15px;line-height:1.45;margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}.message .chevron{color:#b5b5bd;font-size:22px}.message:not(:last-child)::after{content:"";position:absolute;bottom:0;left:60px;right:0;height:1px;background:var(--line)}.sim-badge{display:inline-block;vertical-align:baseline;font-size:11px;line-height:1.5;padding:0 5px;border-radius:4px;background:var(--key);color:var(--muted);white-space:nowrap;margin-right:3px}.empty{padding:60px 12px;text-align:center;color:var(--muted)}.history-more{display:block;margin:12px auto;color:var(--accent);padding:10px;min-height:44px}
+body.conversation-open{padding-bottom:max(10px,env(safe-area-inset-bottom))}.conversation-open>.bottom-tabs,.conversation-open>header{display:none}#smsCompose>.conversation-header{position:relative;z-index:2;display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;column-gap:8px;flex:none;min-height:82px;padding:4px 0 12px;background:var(--canvas);border-bottom:1px solid var(--line)}.conversation-identity{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}.conversation-avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(#bcc9d9,#929fc0);color:white}.conversation-avatar svg{width:24px;height:24px;stroke-width:1.5}#messageHeading{font-size:15px;font-weight:600;line-height:1.25;max-width:100%;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;margin:0}.header-spacer{width:44px;height:44px}#smsRecipient{flex:none;display:flex;align-items:center;margin:0;padding:8px 0;color:var(--muted);border-bottom:1px solid var(--line)}#smsPhone{margin:0 0 0 10px;flex:1;min-width:0;padding:8px;border:0;background:transparent}#messageDetail{padding:16px 0}#messageBubble{display:flex;flex-direction:column;gap:16px}.message-entry{display:flex;flex-direction:column;align-items:flex-start}.message-entry.outgoing{align-items:flex-end}.message-entry time{align-self:center;font-size:11px;color:var(--muted);margin:0 0 8px}.bubble{margin:0;max-width:88%;padding:11px 15px;border-radius:19px 19px 19px 5px;line-height:1.5;background:var(--key);white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}.message-entry.outgoing .bubble{background:var(--green);color:white;border-radius:19px 19px 5px 19px}.message-delivery{font-size:11px;color:var(--muted);margin-top:5px}#messageTime:empty{display:none}#smsCompose:has(#messageDetail[hidden])::after{content:"";flex:1;order:1}#smsForm{display:flex;flex:none;align-items:flex-end;gap:8px;border-top:1px solid var(--line);padding:10px 0 0;position:relative;order:2}#smsCompose>#smsSendStatus,#smsCompose>.send-actions{flex:none;order:3;margin:4px 0}.sms-options{flex:none;position:relative;margin:0;color:var(--muted)}.sms-options summary{cursor:pointer;list-style:none;width:36px;height:42px;display:grid;place-items:center;font-size:27px;line-height:1;border-radius:50%}.sms-options summary::-webkit-details-marker{display:none}.sms-options label{position:absolute;bottom:52px;left:0;width:160px;margin:0;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 8px 30px #0002;z-index:3}.sms-options select{margin-top:5px}.composer-text{min-width:0;flex:1;position:relative}#smsText{min-height:44px;max-height:140px;height:44px;display:block;width:100%;border-radius:23px;padding:10px 14px;margin:0;resize:none;overflow-y:auto;outline-offset:0}#smsCount{position:absolute;right:12px;bottom:3px;font-size:10px;margin:0;pointer-events:none}#smsCount:empty{display:none}#sendButton{background:var(--green);width:38px;height:38px;border-radius:50%;padding:0;margin-bottom:3px;font-size:27px;line-height:1;font-weight:600;flex:none}
+#notifications{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}#notifications h2{display:none}#notificationStatus{margin:0 10px 7px;font-size:12px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}audio{display:none}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button,.account summary{transition:transform .22s var(--motion-spring),background-color .18s,color .18s,box-shadow .22s}.dial-grid button:active,#keypad button:active{transform:scale(.9);background:var(--line)}.call-round:active,.primary:active{transform:scale(.92)}.delete:active,.account summary:active{transform:scale(.9)}.message:active{background:var(--key)}.bottom-tabs button:active{transform:scale(.96)}#phonePanel,#smsPanel{animation:panel-enter .32s var(--motion-spring)}#callControls:not([hidden]),#keypad:not([hidden]),#callDuration:not([hidden]){animation:control-enter .25s var(--motion-spring)}.account[open] .account-menu{transform-origin:top right;animation:menu-enter .25s var(--motion-spring)}#incoming:not([hidden]){animation:incoming-enter .4s var(--motion-spring)}#incoming:not([hidden]) #answer{animation:answer-glow 2.6s ease-in-out infinite}.message-entry:nth-last-child(-n+4){animation:message-enter .22s ease-out}@keyframes panel-enter{from{opacity:.65;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@keyframes control-enter{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes menu-enter{from{opacity:0;transform:translateY(-5px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes incoming-enter{from{opacity:0;transform:translateY(calc(-50% + 18px)) scale(.97)}to{opacity:1;transform:translateY(-50%) scale(1)}}@keyframes answer-glow{0%,100%{box-shadow:0 0 0 0 #30c75900}50%{box-shadow:0 0 0 7px #30c75915}}@keyframes message-enter{from{opacity:.3}to{opacity:1}}
+
+/* Navigation and controls share shape and press feedback, with restrained edges. */
+body{isolation:isolate}body>header{position:relative;z-index:5;background:var(--canvas);isolation:isolate;overflow:visible}#pageTitle{position:relative;z-index:1;line-height:1.2;padding:3px 0;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;opacity:1}.header-actions,.sms-header-actions{display:flex;align-items:center;gap:8px}body[data-panel="phone"] .sms-header-actions{display:none}.icon-button,.account summary{display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;color:var(--accent);background:var(--key);border:0;box-shadow:none}.icon-button svg,.account summary svg{width:23px;height:23px;stroke-width:1.9}#backMessages{justify-self:start;color:inherit}#backMessages svg{width:24px;height:24px;stroke-width:2.1}.icon-button:active{transform:scale(.9);background:var(--line)}.secondary,.history-more{background:var(--key);border-radius:24px;font-weight:500;padding:9px 15px}.bottom-tabs{contain:paint}#callControls>.row button{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px;font-size:14px;background:var(--key);box-shadow:none}#callControls svg{width:22px;height:22px;flex:none}#muteSlash{display:none}#mute[aria-pressed="true"] #muteSlash{display:block}#keypadToggle svg circle{fill:currentColor;stroke:none}.sms-options summary{width:40px;height:44px;background:var(--key);transition:transform .25s var(--motion-spring)}.sms-options summary svg{width:23px;height:23px;stroke-width:2}.sms-options[open] summary{transform:rotate(45deg)}#sendButton{width:44px;height:44px;margin-bottom:0;display:grid;place-items:center}#sendButton svg{width:23px;height:23px;stroke-width:2.3}.message .chevron{display:flex;align-items:center}.message .chevron svg{width:12px;height:20px;stroke-width:2.2}.primary{border-radius:24px}.swiping-back #smsInbox{position:absolute;inset:0;z-index:1;padding-bottom:80px;pointer-events:none;transform:translateX(calc(-48px + var(--back-offset,0px)*.15));opacity:calc(.65 + var(--back-progress,0)*.35)}.swiping-back #smsInbox::before{content:"信息";font-size:34px;font-weight:750;line-height:1.2;padding:4px 0 14px}.swiping-back #smsCompose{position:absolute;inset:0;z-index:3;background:var(--canvas);transform:translateX(var(--back-offset,0px));box-shadow:-12px 0 32px #00000012;will-change:transform}.swiping-back>.bottom-tabs{display:flex;z-index:1}.swiping-back>main{overflow:visible;z-index:2}.conversation-open main{isolation:isolate}.swiping-back #smsCompose{border-radius:12px 0 0 12px}.conversation-open #smsCompose{touch-action:pan-y pinch-zoom}
+
+@supports(height:100dvh){:root{--phone-viewport:100dvh}}
+@media(max-height:620px){body{padding-top:max(8px,env(safe-area-inset-top))}body>header{min-height:40px;margin-bottom:6px}h1{font-size:30px}#dial{gap:8px}.number-wrap{height:44px}#number{font-size:29px}#callControls>.row button{min-height:44px}#callControls{gap:8px}#callDuration{font-size:18px;height:22px;line-height:22px}}
+@media(max-height:480px) and (min-width:500px){:root{--dial-key:clamp(38px,calc((var(--phone-viewport) - 184px)/4),62px);--dial-gap:6px}body{max-width:760px;padding-bottom:90px}h1{font-size:27px}.phone-surface{max-width:620px}#dial{display:grid;grid-template-columns:minmax(120px,1fr) minmax(210px,1fr);grid-template-rows:44px 1fr auto auto;column-gap:24px;row-gap:4px}.number-wrap{grid-column:1;grid-row:1}#idleKeypad{grid-column:2;grid-row:1 / 5;align-self:center}#callDuration{grid-column:1;grid-row:2;align-self:start}.dial-actions{grid-column:1;grid-row:3;column-gap:6px}#callStatus{grid-column:1;grid-row:4}#callControls{display:contents}#callControls>.row{grid-column:1;grid-row:2;align-self:end;gap:10px}#callControls>.row button{width:92px;min-height:38px}#dial:has(#keypad:not([hidden])){--dial-key:clamp(38px,calc((var(--phone-viewport) - 184px)/4),62px);--dial-gap:6px}#keypad{grid-column:2;grid-row:1 / 5;align-self:center}#digits{position:absolute;top:0;right:0;width:46%;font-size:12px}#controlStatus{position:absolute;left:0;bottom:0;width:44%;font-size:11px}#incoming{max-width:440px;margin:auto;padding:18px 22px}#caller{margin:8px 0 16px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;background:#000;color:#f5f5f7;--surface:#1c1c1e;--canvas:#000;--line:#38383a;--muted:#929298;--key:#2c2c2e;--accent:#0a84ff;--glass:rgba(30,30,32,.88)}.dial-grid button,#keypad button{background:#2c2c2e;border:0;box-shadow:none}.delete{color:#f5f5f7}.good{color:#30d158}.bottom-tabs::before{background:#0a84ff20}}
+
+/* A call is a full-screen task, with a stable identity and bottom actions. */
+body[data-call-view]{padding:max(44px,env(safe-area-inset-top)) 24px max(38px,env(safe-area-inset-bottom));background:linear-gradient(165deg,#343b43,#181e25);color:#fff;--muted:#c1c9ce;--line:#ffffff28;--key:#ffffff22;--surface:#ffffff18}
+body[data-call-view]>header,body[data-call-view]>.bottom-tabs{display:none}
+body[data-call-view] main,body[data-call-view] #phonePanel{height:100%;min-height:0}
+body[data-call-view] .phone-surface{max-width:390px}
+body[data-call-view] #incoming{position:absolute;inset:0;top:0;transform:none;max-width:390px;width:100%;padding:0;margin:0 auto;box-shadow:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;animation:call-screen-enter .3s var(--motion-spring)}
+.incoming-identity{padding-top:clamp(24px,8vh,72px);width:100%}#incoming #caller{font-size:clamp(28px,8vw,36px);font-weight:500;letter-spacing:-.6px;overflow-wrap:anywhere;margin:0 0 9px}#incoming .eyebrow{font-size:19px;color:#c1c9ce;margin:0}
+#incoming .incoming-actions{width:100%;max-width:300px;justify-content:space-between;margin:0 auto 12px;gap:20px}#incoming .incoming-actions button{background:none;color:#fff;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0;min-width:80px;border-radius:0;font-size:15px;font-weight:400;box-shadow:none}#incoming .call-button-icon{width:74px;height:74px;display:grid;place-items:center;border-radius:50%;background:#30c759;box-shadow:none}#incoming .call-button-icon svg{width:34px;height:34px;fill:white;stroke:none}#incoming #decline .call-button-icon{background:#ff453a}#incoming #decline svg{transform:rotate(135deg)}#incoming #answer{animation:none}#incoming #answer .call-button-icon{animation:answer-glow 2.6s ease-in-out infinite}
+body[data-call-view] #dial{display:flex;flex-direction:column;justify-content:flex-start;gap:10px;padding-top:clamp(24px,8vh,72px)}body[data-call-view] .number-wrap{height:46px;flex:none}body[data-call-view] #number{color:#fff;font-size:34px;letter-spacing:-.7px;font-weight:500}body[data-call-view] #callDuration{color:#c1c9ce;font-size:20px;margin:0}body[data-call-view] #callStatus{color:#c1c9ce;font-size:17px;max-height:44px;overflow:visible}body[data-call-view] #dial>.dial-actions{margin:28px auto 10px;grid-template-columns:repeat(3,74px);column-gap:24px}body[data-call-view] #hangup{width:74px;height:74px}body[data-call-view] #callControls{margin-top:auto;display:flex;flex-direction:column;gap:16px}body[data-call-view] #callControls>.row{gap:clamp(12px,5vw,30px);display:flex;justify-content:center}body[data-call-view] #callControls>.row button{width:78px;min-height:106px;display:flex;flex-direction:column;gap:10px;background:none;box-shadow:none;padding:0;font-size:15px;color:white;border:0}body[data-call-view] #callControls>.row svg{width:72px;height:72px;padding:22px;border-radius:50%;background:#ffffff28;stroke:#fff;stroke-width:1.8}body[data-call-view] #mute[aria-pressed="true"]{background:none;color:white}body[data-call-view] #speaker[aria-pressed="true"] svg,body[data-call-view] #mute[aria-pressed="true"] svg{background:#fff;stroke:#20282e;color:#20282e}body[data-call-view] #keypadToggle[aria-expanded="true"] svg{background:#fff;stroke:#20282e;color:#20282e}body[data-call-view] #dial:has(#callControls[hidden]) .dial-actions{margin-top:auto}body[data-call-view] #dial:has(#keypad:not([hidden])){padding-top:0;gap:5px}body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls{gap:6px}body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls>.row button{min-height:56px;font-size:12px;gap:4px}body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls>.row svg{width:36px;height:36px;padding:10px}body[data-call-view] #dial:has(#keypad:not([hidden])) .dial-actions{margin:10px auto 0}body[data-call-view] #keypad button{color:white;background:#ffffff24;border:0;box-shadow:none}body[data-call-view] #digits{color:white}
+@keyframes call-screen-enter{from{opacity:.5;transform:translateY(18px)}to{opacity:1;transform:none}}
+@media(max-height:620px){body[data-call-view]{padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom))}body[data-call-view] #dial,.incoming-identity{padding-top:16px}body[data-call-view] #dial>.dial-actions{margin-top:14px}body[data-call-view] #dial:has(#keypad:not([hidden])){--dial-key:48px;--dial-gap:5px}body[data-call-view] #callControls>.row svg{width:60px;height:60px;padding:18px}body[data-call-view] #callControls>.row button{min-height:90px}}
+@media(max-height:480px) and (min-width:500px){body[data-call-view]{padding-top:18px;padding-bottom:18px}body[data-call-view] #dial{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:44px 28px 1fr auto;gap:4px 20px;padding:0}body[data-call-view] .number-wrap{grid-column:1;grid-row:1}body[data-call-view] #callDuration{grid-column:1;grid-row:2}body[data-call-view] #callControls{display:contents}body[data-call-view] #callControls>.row{grid-column:2;grid-row:1/4;align-self:center;gap:18px}body[data-call-view] #dial>.dial-actions{grid-column:1;grid-row:3;margin:8px auto;align-self:center}body[data-call-view] #callStatus{grid-column:1;grid-row:4}body[data-call-view] #keypad{grid-column:2;grid-row:1/5;--dial-key:48px;--dial-gap:5px}body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls>.row{grid-column:1;grid-row:2;justify-content:center}body[data-call-view] #dial:has(#keypad:not([hidden])) #number{font-size:26px}body[data-call-view] #dial:has(#keypad:not([hidden])) .number-wrap{height:32px}body[data-call-view] #dial:has(#keypad:not([hidden])) #callDuration{display:none}body[data-call-view] #dial:has(#keypad:not([hidden])) .dial-actions{grid-row:3}body[data-call-view] #digits{position:static;grid-column:1;grid-row:4;width:auto}#incoming .incoming-actions{max-width:310px}body[data-call-view] .incoming-identity{padding-top:10px}}
+
+#minimizeCall{display:none}body[data-call-view] #minimizeCall{display:grid;place-items:center;position:absolute;z-index:8;top:0;left:0;width:40px;height:40px;padding:9px;border-radius:50%;background:#ffffff16;color:#fff}#minimizeCall svg{width:22px;height:22px;stroke-width:2}
+@media(max-height:480px) and (min-width:500px){body[data-call-view] .phone-surface{max-width:100%}body[data-call-view] #dial{grid-template-columns:minmax(0,1fr) minmax(190px,1fr)}body[data-call-view] #keypad{column-gap:14px}body[data-call-view] #dial>.dial-actions{grid-template-columns:repeat(3,60px);column-gap:10px}body[data-call-view] #hangup{width:60px;height:60px}body[data-call-view] #minimizeCall{top:-8px;left:-12px;width:32px;height:32px;padding:6px}}
+body[data-call-view] #incoming:not([hidden]) #answer{animation:none;box-shadow:none}
+
+/* Keep the opaque toolbar viewport-constrained all the way to its top edge.
+   A relative title below the safe area can still be covered by WebKit's
+   system scroll-edge treatment even when every CSS filter is disabled. */
+:root{--page-safe-top:max(16px,env(safe-area-inset-top));--page-header-content:60px}
+body{padding-top:calc(var(--page-safe-top) + var(--page-header-content))}
+body>header{position:fixed;top:0;left:0;right:0;width:auto;max-width:620px;height:calc(var(--page-safe-top) + var(--page-header-content));min-height:0;margin:0 auto;padding:var(--page-safe-top) 20px 10px;z-index:20;background:var(--canvas);overflow:visible;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;opacity:1;box-shadow:none}
+#pageTitle{text-shadow:none;-webkit-font-smoothing:antialiased}
+body.conversation-open{padding-top:var(--page-safe-top)}
+@media(max-height:620px){:root{--page-safe-top:max(8px,env(safe-area-inset-top));--page-header-content:50px}body>header{padding-bottom:8px}}
+
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.bottom-tabs,.account-menu,.number-menu{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+ .phone-heading{display:flex;align-items:center;gap:8px;min-width:0}.call-sim-label{position:relative;flex:none}body[data-panel="sms"] .call-sim-label{display:none}.sim-card-button{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--accent);border-radius:14px}.sim-card-button>svg{width:28px;height:28px;stroke-width:1.5}.sim-card-button .slot-number{position:absolute;top:16px;left:0;right:0;text-align:center;font-size:11px;font-weight:650;line-height:14px}.sim-card-button:active{transform:scale(.92);background:var(--key)}.sim-card-button[aria-expanded="true"]{background:var(--key)}.sim-card-button .slot-chevron{position:absolute;right:-1px;top:18px;width:9px;height:9px;stroke-width:2}.sim-menu{display:flex;align-items:center;gap:2px;background:var(--key);padding:3px;border-radius:16px}.sim-menu button{width:38px;height:38px;border-radius:12px}.sim-menu button[aria-pressed="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #0000000b}.sim-menu button[aria-pressed="false"]{color:var(--muted)}.sim-menu .slot-number{top:13px}.device-menu{display:flex;align-items:center;gap:2px;background:var(--key);padding:3px;border-radius:16px}.device-menu button{display:flex;align-items:center;gap:5px;height:38px;padding:0 10px;border-radius:12px;color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap}.device-menu button[aria-pressed="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #0000000b}.device-menu button:active{transform:scale(.94)}.device-menu svg{width:18px;height:18px;stroke-width:1.7}#smsSimToggle{flex:0 0 44px;width:44px;height:44px;aspect-ratio:1;align-self:flex-end;border-radius:50%;background:var(--key);font-size:19px;line-height:1;font-weight:600;color:var(--accent);padding:0}#smsSimToggle:active{transform:scale(.9)}.number-menu{gap:3px;padding:5px;border:0;border-radius:18px}.number-menu button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 13px;min-height:44px;font-size:15px;font-weight:500;border-radius:13px}.number-menu button+button{border:0}.number-menu button svg{width:20px;height:20px;stroke-width:1.7}.number-menu button:active{background:var(--key);transform:scale(.96)}
+
+/* Header stays one row; device choice belongs to the account menu. */
+body>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.phone-heading{display:flex;align-items:center;gap:16px;min-width:0}#pageTitle{white-space:nowrap;flex:none}
+.header-actions{justify-self:end}.call-sim-label{position:relative;flex:none}
+.sim-menu{gap:2px;padding:0;background:transparent;border-radius:0}
+.sim-menu button{width:42px;height:44px;border-radius:10px;background:transparent;box-shadow:none}
+.sim-menu button>svg{width:24px;height:30px;stroke-width:1.35}
+.sim-menu button[aria-pressed="true"]{background:transparent;box-shadow:none;color:var(--accent)}
+.sim-menu button[aria-pressed="true"]>svg{fill:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sim-menu button[aria-pressed="false"]{color:var(--muted);opacity:.55}
+.sim-menu .slot-number{top:16px;font-size:11px;font-weight:650;line-height:14px}
+.sim-menu button:active{background:var(--key);transform:scale(.9)}
+.device-section{padding:0 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.account-menu .menu-label{font-size:12px;color:var(--muted);margin:2px 10px 4px}
+.account-menu .device-menu{display:flex;flex-direction:column;align-items:stretch;background:transparent;padding:0;gap:2px;border-radius:0}
+.account-menu .device-menu button{display:flex;align-items:center;gap:10px;min-height:44px;height:auto;width:100%;padding:10px;border-radius:10px;font-size:15px;font-weight:400;color:inherit;background:transparent;box-shadow:none;text-align:left}
+.account-menu .device-menu button>span{flex:1}.account-menu .device-menu button>svg{width:20px;height:20px;flex:none}
+.account-menu .device-menu button[aria-pressed="true"]{color:var(--accent);background:transparent;box-shadow:none}
+.device-check{opacity:0}.account-menu .device-menu button[aria-pressed="true"] .device-check{opacity:1}
+.account-menu .device-menu button:active{background:var(--key);transform:scale(.98)}
+.number-menu{top:calc(100% + 8px);bottom:auto;left:50%;transform:translateX(-50%);max-width:calc(100vw - 40px);padding:4px;gap:2px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 5px 18px #00000016}
+.number-menu button{min-width:44px;width:44px;height:42px;min-height:42px;padding:0;border-radius:10px}
+.number-menu button>svg{width:20px;height:20px}.number-menu[data-placement="above"]{top:auto;bottom:calc(100% + 8px)}
+
+/* Liquid Glass controls. Text and the pinned title remain unfiltered. */
+:root{--glass-fill:rgba(248,249,252,.56);--glass-edge-high:rgba(255,255,255,.98);--glass-edge-low:rgba(65,73,90,.18);--glass-shadow:rgba(32,43,66,.08);--glass-selected:rgba(255,255,255,.66);--glass-input-edge:rgba(93,100,116,.2);--glass-rim-width:.65px;--glass-angle:145deg;--motion-spring:cubic-bezier(.22,.9,.28,1.06)}
+:is(.dial-grid button,#keypad button,.icon-button,.account>summary,.number-menu,.account-menu,.bottom-tabs,.sim-card-button,.primary,.secondary,.history-more,#smsSimToggle,.search,#smsText,#username,#password,.control-icon,.call-button-icon,.call-round,#sendButton,#minimizeCall){
+ background:var(--glass-fill);border:.5px solid transparent;box-shadow:0 2px 8px var(--glass-shadow);
+ -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);
+ transition:transform .52s var(--motion-spring),background-color .22s,box-shadow .25s,color .2s;isolation:isolate;
+}
+:is(.dial-grid button,#keypad button,.icon-button,.account>summary,.primary,.secondary,.history-more,#smsSimToggle,.control-icon,.call-button-icon,.call-round,#sendButton){position:relative}
+/* Reflective contour only: the mask leaves the entire center transparent.
+   One subpixel edge replaces the old ring plus inset shadow. */
+:is(.dial-grid button,#keypad button,.icon-button,.account>summary,.number-menu,.account-menu,.bottom-tabs,.sim-card-button,.primary,.secondary,.history-more,#smsSimToggle,.control-icon,.call-button-icon,.call-round,#sendButton,#minimizeCall)::after{
+ content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--glass-rim-width);pointer-events:none;z-index:1;
+ background:conic-gradient(from var(--glass-angle),var(--glass-edge-high),var(--glass-edge-low) 18%,var(--glass-edge-low) 34%,var(--glass-edge-high) 52%,var(--glass-edge-low) 70%,var(--glass-edge-low) 84%,var(--glass-edge-high));
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+}
+:is(.search,#smsText,#username,#password){border:.65px solid var(--glass-input-edge)}
+body>header,#pageTitle,.number-wrap,#number,.conversation-identity,#messageHeading{filter:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#number{-webkit-touch-callout:none;touch-action:none}
+.dial-grid button,#keypad button{font-weight:350;box-shadow:0 2px 7px #15234208}
+:is(.dial-grid button,#keypad button):active{transform:scale(.9);background-color:var(--glass-selected);box-shadow:0 1px 4px var(--glass-shadow)}
+:is(.icon-button,.account>summary,.sim-card-button,#smsSimToggle,.call-round,.primary,.secondary,.control-icon):active{transform:scale(.91)}
+.icon-button,.account>summary{border-radius:50%}
+.sim-menu{gap:5px;background:none;padding:0;border:0;box-shadow:none}
+.sim-menu button{width:40px;height:40px;border-radius:50%;box-shadow:0 3px 9px var(--glass-shadow)}
+.sim-menu button[aria-pressed="true"]{color:var(--accent);background-color:color-mix(in srgb,var(--accent) 10%,var(--glass-selected));box-shadow:0 3px 10px var(--glass-shadow)}
+.sim-menu button[aria-pressed="false"]{opacity:.68;background-color:var(--glass-fill)}
+.sim-menu button>svg{width:21px;height:26px}.sim-menu .slot-number{top:14px;font-size:10px}
+.number-menu{height:48px;min-height:48px;top:50%;bottom:auto;border-radius:24px;transform:translate(-50%,-50%);padding:2px;gap:0;z-index:7}
+.number-menu[data-placement="above"]{top:auto;bottom:calc(100% + 8px);transform:translateX(-50%)}
+.number-menu button{width:50px;min-width:50px;height:44px;min-height:44px;border-radius:22px;background:none;border:0;box-shadow:none}
+.number-menu button+button{border:0}.number-menu button:active{background:var(--glass-selected);transform:scale(.91)}
+.number-menu:not([hidden]){animation:glass-pop .38s var(--motion-spring)}
+.account-menu{border-radius:28px;padding:10px;box-shadow:0 14px 50px #00000024}
+.account-menu button{transition:transform .4s var(--motion-spring),background-color .18s}
+.account-menu button:active{background:var(--glass-selected);transform:scale(.97)}
+.bottom-tabs{position:absolute;left:50%;right:auto;bottom:max(12px,env(safe-area-inset-bottom));width:220px;height:64px;padding:5px;transform:translateX(-50%);border-radius:36px;contain:none;overflow:visible;--tab-progress:0;--tab-stretch:1;--tab-squash:1;--tab-lift:0px;touch-action:none;user-select:none;-webkit-user-select:none}
+.bottom-tabs::before{content:"";display:block;position:absolute;z-index:0;pointer-events:none;left:5px;top:5px;bottom:5px;width:calc(50% - 5px);border-radius:28px;background:var(--glass-selected);box-shadow:inset 0 0 0 .65px var(--glass-edge-high),0 2px 6px #0000000c;transform:translateX(calc(var(--tab-progress)*100%)) translateY(var(--tab-lift)) scale(var(--tab-stretch),var(--tab-squash));transition:transform .68s cubic-bezier(.24,.72,.22,1.04),box-shadow .36s ease}
+.bottom-tabs[data-pressed]::before{background:var(--glass-selected);box-shadow:inset 0 0 0 .65px var(--glass-edge-high),0 5px 12px #00000018;-webkit-backdrop-filter:blur(8px) saturate(160%);backdrop-filter:blur(8px) saturate(160%)}
+/* The resting lens belongs to the selected page, including after a tap. */
+body[data-panel="sms"] .bottom-tabs{--tab-progress:1}
+.bottom-tabs[data-dragging]::before{transition:none}
+.bottom-tabs[data-pressed] button{transform:none}
+.bottom-tabs[data-pressed] button svg{transform:translateY(calc(var(--tab-emphasis,0)*-2px)) scale(calc(1 + var(--tab-emphasis,0)*.08))}
+.bottom-tabs[data-preview="phone"] #phoneTab,.bottom-tabs[data-preview="sms"] #smsTab{color:var(--accent)}
+.bottom-tabs[data-preview="phone"] #smsTab,.bottom-tabs[data-preview="sms"] #phoneTab{color:var(--muted)}
+.bottom-tabs button{position:relative;z-index:1;min-height:52px;border-radius:28px;background:none;font-size:11px;font-weight:600;padding:4px 12px;gap:2px}
+.bottom-tabs button[aria-selected="true"]{color:var(--accent)}.bottom-tabs button:active{transform:none}.bottom-tabs button svg{transition:transform .48s cubic-bezier(.24,.72,.22,1.04)}
+.search{border-radius:24px;padding:12px 16px}.primary,.secondary,.history-more{border-radius:999px}
+.primary{--glass-fill:var(--accent);color:white;--glass-edge-high:#ffffff9c;--glass-edge-low:#ffffff1f}
+#smsText{border-radius:24px}#smsSimToggle{border-radius:50%;font-weight:500}
+.call-round,#sendButton,#incoming .call-button-icon{--glass-fill:rgba(48,199,89,.88);--glass-edge-high:#ffffffb0;--glass-edge-low:#ffffff26;background:var(--glass-fill);border:.5px solid transparent;box-shadow:0 3px 9px #166d3512}
+.call-round.end,#incoming #decline .call-button-icon{--glass-fill:rgba(255,69,58,.88);background:var(--glass-fill)}
+.delete{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.control-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;flex:none}
+#callControls>.row .control-icon svg{background:none;border:0;box-shadow:none;width:24px;height:24px;padding:0;border-radius:0}
+body[data-call-view]{background:radial-gradient(ellipse at 5% 0%,#7b8e9c45,transparent 60%),radial-gradient(ellipse at 100% 90%,#49646c45,transparent 65%),linear-gradient(155deg,#35414d,#141c27);--glass-fill:#ffffff12;--glass-edge-high:#ffffff85;--glass-edge-low:#ffffff14;--glass-selected:#ffffffe8;--glass-shadow:#00000016}
+body[data-call-view] #callControls>.row button{border:0;background:none;box-shadow:none}
+body[data-call-view] #callControls>.row .control-icon{width:72px;height:72px}
+body[data-call-view] #callControls>.row .control-icon svg{width:28px;height:28px;padding:0;background:none;stroke:currentColor;color:inherit}
+body[data-call-view] #callControls button[aria-pressed="true"] .control-icon,body[data-call-view] #keypadToggle[aria-expanded="true"] .control-icon{background-color:#ffffffe0;color:#1c2631;--glass-edge-high:#ffffffb0;--glass-edge-low:#ffffff38}
+body[data-call-view] #callControls button[aria-pressed="false"] .control-icon{color:white}
+body[data-call-view] #callControls button:active .control-icon{transform:scale(.91)}
+body[data-call-view] #keypad button{background:var(--glass-fill);border:.5px solid transparent;box-shadow:0 2px 7px #00000012}
+body[data-call-view] #number::placeholder{color:#fff;font-size:inherit;font-weight:500;opacity:1}
+body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls>.row .control-icon{width:36px;height:36px}
+body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls>.row .control-icon svg{width:17px;height:17px;padding:0}
+body[data-call-view] #minimizeCall{background-color:var(--glass-fill)}
+#incoming .incoming-actions button::after{content:none}
+#incoming .incoming-actions button{border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#incoming #answer .call-button-icon{animation:glass-breathe 2.6s ease-in-out infinite}
+@keyframes glass-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes glass-pop{from{opacity:0;scale:.88}to{opacity:1;scale:1}}
+@media(prefers-color-scheme:dark){:root{--glass-fill:#ffffff0e;--glass-edge-high:#ffffff8a;--glass-edge-low:#ffffff16;--glass-shadow:#00000028;--glass-selected:#ffffff16;--glass-input-edge:#ffffff25}.dial-grid button,#keypad button{box-shadow:0 2px 8px #00000012}.sim-menu button{box-shadow:0 2px 6px #0002}.sim-menu button[aria-pressed="true"]{background-color:#ffffff0e;box-shadow:0 2px 6px #0002}.number-menu{--glass-fill:#242426c9}.account-menu{--glass-fill:#242426d6;box-shadow:0 10px 32px #0004}.bottom-tabs{--glass-fill:#242426b8;--glass-edge-high:#ffffff70;--glass-edge-low:#ffffff12}}
+@media(max-height:620px){.bottom-tabs{height:60px}.bottom-tabs button{min-height:48px}body[data-call-view] #callControls>.row .control-icon{width:60px;height:60px}}
+@media(max-height:480px) and (min-width:500px){body[data-call-view] #dial:has(#keypad:not([hidden])) #callControls>.row .control-icon{width:36px;height:36px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.bottom-tabs[data-pressed] button svg{transform:none}}
+@media(prefers-reduced-transparency:reduce){:is(.dial-grid button,#keypad button,.icon-button,.account>summary,.number-menu,.account-menu,.bottom-tabs,.sim-card-button,.secondary,.history-more,#smsSimToggle,.search,#smsText,.control-icon){background:var(--key);-webkit-backdrop-filter:none;backdrop-filter:none}}
+</style>
+</head><body data-panel="phone">
+<header><div class="phone-heading"><h1 id="pageTitle">电话</h1><div class="call-sim-label"><select id="callSim" hidden aria-label="呼出使用的 SIM 卡"><option value="1">1</option><option value="2">2</option></select><div id="callSimMenu" class="sim-menu" role="group" aria-label="选择呼出卡槽"><button type="button" class="sim-card-button" data-call-sim="1" aria-label="SIM 1" aria-pressed="true"><svg viewBox="4 1 16 22" aria-hidden="true"><path d="M7 3h7l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1Z"/></svg><span class="slot-number">1</span></button><button type="button" class="sim-card-button" data-call-sim="2" aria-label="SIM 2" aria-pressed="false"><svg viewBox="4 1 16 22" aria-hidden="true"><path d="M7 3h7l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1Z"/></svg><span class="slot-number">2</span></button></div></div></div><div class="header-actions"><div class="sms-header-actions"><button id="refreshMessages" class="icon-button" aria-label="刷新信息"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 6a8 8 0 0 1 13 3M18 18A8 8 0 0 1 5 15"/></svg></button><button id="composeMessage" class="icon-button" aria-label="新信息"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M12 13l1-4 7-7 3 3-7 7Z"/></svg></button></div><details class="account"><summary aria-label="账户与来电提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></summary><div class="account-menu"><section class="device-section"><p class="menu-label">设备</p><div class="device-menu" role="group" aria-label="选择通话设备"><select id="callDevice" hidden aria-label="呼出使用的设备"><option value="original">TYYH</option><option value="xiaomi">MI</option></select><button type="button" data-call-device="original" aria-pressed="true" aria-label="TYYH"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg><span>TYYH</span><svg class="device-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button><button type="button" data-call-device="xiaomi" aria-pressed="false" aria-label="MI"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 16h8M9 9h6"/></svg><span>MI</span><svg class="device-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div></section><p id="connectionStatus" class="status" role="status">尚未连接</p><button id="disconnect" hidden>断开电话</button><button id="logout" hidden>退出登录</button><section id="notifications" hidden><h2>来电提醒</h2><button id="enableNotifications">开启来电提醒</button><p id="notificationStatus" class="status" role="status"></p></section></div></details></div></header>
+<main>
+<section id="phonePanel" role="tabpanel" aria-labelledby="phoneTab"><button id="minimizeCall" aria-label="收起通话"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
+<section class="card" id="login"><h2>连接你的原卡</h2><form id="loginForm" hidden><label>账号<input id="username" autocomplete="username" value="owner" autocapitalize="none" required></label><label>密码<input id="password" type="password" autocomplete="current-password" required></label><button id="signIn" class="primary">登录</button></form><button id="connect" class="primary">连接电话</button><p id="loginStatus" class="status" role="status"></p></section>
+<section id="incoming" hidden aria-label="来电"><div class="incoming-identity"><h2 id="caller">未显示号码</h2><p id="incomingSource" class="eyebrow">来电</p></div><div class="row incoming-actions"><button id="decline" class="danger"><span class="call-button-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 4 4c-3 3 1 10 5 14s10 6 12 3l1-3-5-3-2 2c-3-1-6-4-7-7l2-2Z"/></svg></span><span>拒绝</span></button><button id="answer" class="primary"><span class="call-button-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 4 4c-3 3 1 10 5 14s10 6 12 3l1-3-5-3-2 2c-3-1-6-4-7-7l2-2Z"/></svg></span><span>接听</span></button></div></section>
+<div class="phone-surface"><section id="dial" hidden><label class="sr-only" for="number">电话号码</label><div class="number-wrap"><input id="number" type="text" inputmode="none" autocomplete="off" readonly tabindex="-1" placeholder="" aria-label="电话号码，轻点粘贴，长按复制" aria-haspopup="true" aria-controls="numberMenu"><div id="numberMenu" class="number-menu" hidden><button type="button" id="pasteNumber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><span class="sr-only">粘贴</span></button><button type="button" id="copyNumber"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span class="sr-only">复制</span></button></div></div><output id="callDuration" hidden aria-label="通话时长">00:00</output>
+<div id="idleKeypad" class="dial-grid" aria-label="拨号键盘"><button type="button" data-dial="1" aria-label="1"><span class="key-digit">1</span><small></small></button><button type="button" data-dial="2" aria-label="2"><span class="key-digit">2</span><small>ABC</small></button><button type="button" data-dial="3" aria-label="3"><span class="key-digit">3</span><small>DEF</small></button><button type="button" data-dial="4" aria-label="4"><span class="key-digit">4</span><small>GHI</small></button><button type="button" data-dial="5" aria-label="5"><span class="key-digit">5</span><small>JKL</small></button><button type="button" data-dial="6" aria-label="6"><span class="key-digit">6</span><small>MNO</small></button><button type="button" data-dial="7" aria-label="7"><span class="key-digit">7</span><small>PQRS</small></button><button type="button" data-dial="8" aria-label="8"><span class="key-digit">8</span><small>TUV</small></button><button type="button" data-dial="9" aria-label="9"><span class="key-digit">9</span><small>WXYZ</small></button><button type="button" data-dial="*" class="symbol" aria-label="*"><span class="key-digit">*</span><small></small></button><button type="button" data-dial="0" aria-label="0"><span class="key-digit">0</span><small>+</small></button><button type="button" data-dial="#" class="symbol" aria-label="#"><span class="key-digit">#</span><small></small></button></div><div id="callControls" hidden><div class="row"><button id="mute" aria-pressed="false"><span class="control-icon"><svg viewBox="0 0 24 24" aria-hidden="true" ><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/><path id="muteSlash" d="m3 3 18 18"/></svg></span><span id="muteLabel">静音</span></button><button id="speaker" aria-label="免提" aria-pressed="false"><span class="control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg></span><span>免提</span></button><button id="keypadToggle" aria-expanded="false" aria-controls="keypad"><span class="control-icon"><svg viewBox="0 0 24 24" aria-hidden="true" ><circle cx="5" cy="5" r="1.3"/><circle cx="12" cy="5" r="1.3"/><circle cx="19" cy="5" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/><circle cx="5" cy="19" r="1.3"/><circle cx="12" cy="19" r="1.3"/><circle cx="19" cy="19" r="1.3"/></svg></span><span>键盘</span></button></div><output id="digits" aria-label="通话中已按数字"></output><div id="keypad" hidden aria-label="通话键盘"><button type="button" data-tone="1">1</button><button type="button" data-tone="2">2</button><button type="button" data-tone="3">3</button><button type="button" data-tone="4">4</button><button type="button" data-tone="5">5</button><button type="button" data-tone="6">6</button><button type="button" data-tone="7">7</button><button type="button" data-tone="8">8</button><button type="button" data-tone="9">9</button><button type="button" data-tone="*">*</button><button type="button" data-tone="0">0</button><button type="button" data-tone="#">#</button></div><p id="audioRouteStatus" class="status" role="status"></p><p id="controlStatus" class="status error" role="status"></p></div>
+<div class="dial-actions"><span></span><button id="call" class="call-round" aria-label="呼出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 4 4c-3 3 1 10 5 14s10 6 12 3l1-3-5-3-2 2c-3-1-6-4-7-7l2-2Z"/></svg><span class="caption">呼出</span></button><button id="deleteDigit" class="delete" aria-label="删除一位，长按清空"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M11 3h16a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H11L2 12Z"/><path class="cross" d="m15 8 8 8m0-8-8 8"/></svg></button><button id="hangup" class="call-round end" aria-label="挂断" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-4c5-5 13-5 18 0v4h-5v-3a12 12 0 0 0-8 0v3Z"/></svg></button></div><audio id="remoteAudio" autoplay playsinline></audio><p id="callStatus" class="status" role="status" aria-live="polite"></p></section></div>
+</section>
+<section id="smsPanel" role="tabpanel" aria-labelledby="smsTab" hidden><div id="smsInbox"><input id="messageSearch" class="search" type="search" placeholder="搜索" aria-label="搜索短信"><p id="messageStatus" class="status" role="status"></p><div id="messageScroll"><div id="messageList"></div><button id="olderMessages" class="history-more" hidden>载入更早信息</button></div></div>
+<section id="smsCompose" hidden><div class="row between conversation-header"><button id="backMessages" class="back icon-button" aria-label="返回信息列表"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="m14 5-7 7 7 7"/></svg></button><div class="conversation-identity"><span class="conversation-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" ><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></span><h2 id="messageHeading">新信息</h2></div><span class="header-spacer" aria-hidden="true"></span></div><label id="smsRecipient">收件人<input id="smsPhone" form="smsForm" inputmode="tel" autocomplete="tel" placeholder="" required></label><div id="messageDetail" hidden><button id="conversationEarlier" class="history-more" hidden>载入更早信息</button><div id="messageBubble" role="log" aria-label="短信会话"></div><p id="messageTime" class="status"></p></div><form id="smsForm"><select id="smsSim" hidden aria-label="发送短信使用的卡槽"><option value="1">1</option><option value="2">2</option></select><button type="button" id="smsSimToggle" aria-label="当前 SIM 1，点按切换至 SIM 2">1</button><label class="sr-only" for="smsText">短信内容</label><div class="composer-text"><textarea id="smsText" rows="1" maxlength="70" placeholder="" required></textarea><small id="smsCount" class="status"></small></div><button id="sendButton" class="primary" aria-label="发送短信"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form><p id="smsSendStatus" class="status" role="status"></p><div class="row send-actions"><button id="smsCheck" class="secondary" hidden>查询发送状态</button><button id="smsNew" class="secondary" hidden>写新短信</button></div></section></section>
+</main>
+<nav class="bottom-tabs" role="tablist" aria-label="通信"><button id="phoneTab" role="tab" aria-controls="phonePanel" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 4 4c-3 3 1 10 5 14s10 6 12 3l1-3-5-3-2 2c-3-1-6-4-7-7l2-2Z"/></svg>电话</button><button id="smsTab" role="tab" aria-controls="smsPanel" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11c0 5-4 8-9 8H7l-5 3 1-6C-1 7 5 2 12 3c5 0 9 3 9 8Z"/></svg>信息</button></nav>
+  <script type="module">
+    import { SimpleUser } from './sip/platform/web/index.js';
+    import { UserAgent } from './sip/index.js';
+
+    let domain = window.__originalCardVoice?.sipDomain || 'works.caufo.me';
+    const ws = `wss://${location.host}/call/ws`;
+    const $ = id => document.getElementById(id);
+    let user, registrationTimer, microphoneMuted = false, callGeneration = 0, digitQueue = Promise.resolve();
+    let ringContext,ringTimer,ringNodes=[],incomingAction=false,callDirection='outgoing',resumeCallPromise;
+    let clientContact,watchGeneration=0,watchController,restorePromise,restoreController,connectionEpoch=0;
+    let callStartedAt,callClock;
+    let outputMode='default',outputApplied=false,outputRequest=0,outputCatalog=[],outputCatalogRequest=0,outputLease,outputFallbackGeneration;
+    const receiverSinkStorageKey='originalCard.receiverSinkId';
+    const outputSinkTasks=new WeakMap(),outputMediaSessions=new WeakMap();
+    const clientIceStates=new WeakMap();
+    function checkedIceConfiguration(value) {
+      const stun='stun:8.138.218.226:19999',turn='turn:8.138.218.226:19998?transport=tcp';
+      if(value.iceServers===undefined)return {servers:[{urls:stun}],expires:0};
+      const list=value.iceServers,expires=value.iceExpiresAtMs;
+      if(!Array.isArray(list)||list.length<1||list.length>2||list[0]?.urls!==stun)throw Error('电话网络配置不可用');
+      if(list.length===1){if(expires!==0)throw Error('电话网络配置不可用');return {servers:[{urls:stun}],expires:0};}
+      const relay=list[1];
+      if(relay?.urls!==turn||!Number.isSafeInteger(expires)||expires<=Date.now()+10000||expires>Date.now()+90000000||
+          relay.username!==`${Math.floor(expires/1000)}:original-card`||!/^[A-Za-z0-9+/]{27}=$/.test(relay.credential||''))throw Error('电话网络配置不可用');
+      return {servers:[{urls:stun},{urls:turn,username:relay.username,credential:relay.credential}],expires};
+    }
+    function closeClientIce(current) {
+      const state=current&&clientIceStates.get(current);
+      if(state){state.closed=true;clearTimeout(state.timer);state.controller?.abort();}
+    }
+    function maintainClientIce(current,state) {
+      if(state.closed||user!==current||!state.expires)return;
+      state.timer=setTimeout(async()=>{
+        if(state.closed||user!==current)return;
+        const controller=new AbortController();state.controller=controller;
+        const timeout=setTimeout(()=>controller.abort(),5000);
+        try {
+          const response=await fetch('/sms/api/calls/ice',{credentials:'same-origin',cache:'no-store',redirect:'error',
+            signal:controller.signal,headers:{'X-Phone-Gateway':'1'}});
+          if(!response.ok)return;
+          const fresh=checkedIceConfiguration(await response.json());
+          if(state.closed||user!==current)return;
+          // SIP.js shallow-copies peerConnectionConfiguration at the creation
+          // of each new handler. Keep this array identity for future calls;
+          // an existing PeerConnection and its selected route are untouched.
+          state.servers.splice(0,state.servers.length,...fresh.servers);state.expires=fresh.expires;
+        }catch(_){}finally{clearTimeout(timeout);if(state.controller===controller)state.controller=undefined;maintainClientIce(current,state);}
+      },1800000);
+    }
+    function outputKind(device) {
+      const label=device.label.trim();
+      if(device.deviceId==='default'||device.deviceId==='communications')return 'other';
+      if(/head(phone|set)|earbuds|airpods|bluetooth|耳机|耳機|藍牙|蓝牙/i.test(label))return 'accessory';
+      if(/receiver|earpiece|听筒|聽筒|接收器|接收機|受話|récepteur|hörmuschel/i.test(label))return 'receiver';
+      if(/speaker|扬声器|揚聲器|扩音|擴音|喇叭|免提|haut.parleur|altavoz|lautsprecher/i.test(label)&&!/^default|system default|系统默认|系統預設/i.test(label))return 'speaker';
+      return 'other';
+    }
+    async function refreshOutputDevices() {
+      const request=++outputCatalogRequest;
+      const devices=(await navigator.mediaDevices?.enumerateDevices?.()||[]).filter(device=>device.kind==='audiooutput');
+      if(request===outputCatalogRequest)outputCatalog=devices;
+      return outputCatalog;
+    }
+    function receiverTarget(devices=outputCatalog) {
+      const saved=(()=>{try{return localStorage.getItem(receiverSinkStorageKey)||'';}catch(_){return '';}})();
+      // iOS may hide the label during the first permission transition. A
+      // previously confirmed opaque ID is still valid when the browser
+      // enumerates that exact output, while unknown IDs are never guessed.
+      return devices.find(device=>saved&&device.deviceId===saved) || devices.find(device=>outputKind(device)==='receiver');
+    }
+    function rememberReceiverSink(id) { if(id)try{localStorage.setItem(receiverSinkStorageKey,id);}catch(_){} }
+    let warmReceiverPromise, lastOutputWarmAt=0;
+    function warmReceiverOutput(){
+      const now=performance.now();
+      if(now-lastOutputWarmAt<500)return;
+      lastOutputWarmAt=now;
+      // Number-pad interaction is already a user gesture. If iOS has exposed
+      // the receiver before the call button is pressed, prime the empty audio
+      // element here so the first call does not spend its only activation on
+      // device discovery. Unknown/default outputs are deliberately ignored.
+      const audio=$('remoteAudio'),target=receiverTarget();
+      if(!target||typeof audio.setSinkId!=='function'||audio.sinkId===target.deviceId)return;
+      try{
+        const selection=audio.setSinkId(target.deviceId);
+        warmReceiverPromise=Promise.resolve(selection).catch(()=>{}).finally(()=>{warmReceiverPromise=undefined;});
+      }catch(_){warmReceiverPromise=undefined;}
+      navigator.mediaDevices?.enumerateDevices?.().then(devices=>{if(devices.some(device=>outputKind(device)==='receiver'))outputCatalog=devices.filter(device=>device.kind==='audiooutput');}).catch(()=>{});
+    }
+    function updateOutputButton() {
+      $('speaker').setAttribute('aria-pressed',outputApplied?String(outputMode==='speaker'):'mixed');
+    }
+    function releaseOutputBridge(lease){
+      clearTimeout(lease?.catalogTimer);if(lease)lease.catalogTimer=undefined;
+      const bridge=lease?.bridge;if(!bridge)return;lease.bridge=undefined;
+      clearTimeout(bridge.timer);bridge.source?.disconnect();
+      bridge.destination.stream.getTracks().forEach(track=>track.stop());
+      // Never wait for platform close, or stop the original WebRTC track.
+      bridge.context.close().catch(()=>{});
+    }
+    function attachOutputBridge(lease,stream){
+      const bridge=lease?.bridge;
+      if(!bridge||!outputLeaseCurrent(lease)||!(stream instanceof MediaStream)||!stream.getAudioTracks().some(track=>track.readyState==='live'))return false;
+      try{
+        if(bridge.input!==stream){
+          const source=bridge.context.createMediaStreamSource(stream);
+          source.connect(bridge.destination);bridge.source?.disconnect();bridge.source=source;bridge.input=stream;
+        }
+        if(lease.audio.srcObject!==bridge.destination.stream)lease.audio.srcObject=bridge.destination.stream;
+        return true;
+      }catch(_){releaseOutputBridge(lease);outputFallbackGeneration=callGeneration;return false;}
+    }
+    function prepareOutputBridge(lease){
+      // On a fresh page Safari may reveal output labels only after capture
+      // starts. Prepare playback in the original gesture regardless of labels;
+      // selecting a device still requires its actual enumerated identity.
+      if(lease.bridge||!isApplePhone()||typeof lease.audio.setSinkId!=='function')return;
+      const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;
+      let context;
+      try{
+        // A single local playback stream avoids WebKit's remote-track sink
+        // bug. Only the audio element renders it; never connect to speakers
+        // through context.destination or duplicate the remote audio track.
+        context=new Context({latencyHint:'interactive'});const destination=context.createMediaStreamDestination();
+        const bridge=lease.bridge={context,destination,input:null,source:null};
+        const failed=()=>{
+          // The compatibility bridge is an optional iOS/WebKit route helper.
+          // A failed bridge must fall back to the raw remote track silently
+          // when the default receiver is already audible; only an explicit
+          // speaker request should surface a switch failure.
+          if(outputLeaseCurrent(lease)&&lease.bridge===bridge)
+            replaceOutputElement(true,lease.desired==='speaker'?'声音初始化失败，请重试':'');
+        };
+        lease.audio.srcObject=destination.stream;lease.audio.muted=lease.gateUntilRoute===true;lease.audio.volume=1;
+        bridge.timer=setTimeout(failed,1500);
+        // Start both APIs synchronously in the dial/answer/manual gesture.
+        const resumed=context.resume(),playing=lease.audio.play();
+        Promise.all([resumed,playing]).then(()=>clearTimeout(bridge.timer),failed);
+        if(user?.remoteMediaStream)attachOutputBridge(lease,user.remoteMediaStream);
+      }catch(_){releaseOutputBridge(lease);context?.close().catch(()=>{});}
+    }
+    function remoteOutputTarget(client,session){
+      const audio=$('remoteAudio'),stream=client.sessionManager.getRemoteMediaStream(session);
+      if(client!==user||session!==client.session)return {};
+      outputMediaSessions.set(session,stream);
+      const lease=outputLease;
+      if(lease?.bridge&&outputLeaseCurrent(lease)){
+        if(lease.bridge.context.state==='running'&&attachOutputBridge(lease,stream)){
+          // SDK autoplay must not replace the preselected local stream with
+          // its raw remote stream, including 183 early media.
+          stream.onaddtrack=()=>{if(user===client&&client.session===session)client.sessionManager.setupRemoteMedia(session);};
+          return {};
+        }
+        // A suspended/failed context must not mute an otherwise usable call.
+        releaseOutputBridge(lease);outputApplied=false;outputMode='default';updateOutputButton();
+        outputFallbackGeneration=callGeneration;
+      }
+      return {audio};
+    }
+    function replaceOutputElement(restore=false,message='') {
+      releaseOutputBridge(outputLease);
+      outputLease=undefined;outputRequest++;if(restore)outputFallbackGeneration=callGeneration;
+      const audio=$('remoteAudio'),stream=user?.remoteMediaStream||audio.srcObject;
+      const replacement=audio.cloneNode(false);replacement.volume=1;replacement.muted=false;
+      audio.pause();audio.srcObject=null;audio.removeEventListener('loadedmetadata',remoteAudioLoaded);
+      audio.replaceWith(replacement);audio.id='';replacement.addEventListener('loadedmetadata',remoteAudioLoaded);
+      if(user?.options?.media?.remote&&typeof user.options.media.remote!=='function')user.options.media.remote.audio=replacement;
+      outputApplied=false;outputMode='default';updateOutputButton();$('speaker').disabled=false;
+      $('audioRouteStatus').textContent=message;
+      if(restore&&user?.session&&user.session.state!=='Terminated'){
+        try{user.sessionManager.setupRemoteMedia(user.session);return;}catch(_){}
+        if(stream instanceof MediaStream){replacement.srcObject=stream;replacement.play().catch(()=>{});}
+      }
+    }
+    function selectOutputSink(audio,id,force=false) {
+      if(!force&&audio.sinkId===id)return Promise.resolve();
+      let selection;try{selection=audio.setSinkId(id);}catch(error){return Promise.reject(error);}
+      const task={};outputSinkTasks.set(audio,task);
+      return new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{
+          if(outputSinkTasks.get(audio)===task){outputSinkTasks.delete(audio);if(audio===$('remoteAudio'))replaceOutputElement(true,outputLease?.desired==='speaker'?'声音切换超时，请重试':'');}
+          reject(new DOMException('声音切换超时，请重试','TimeoutError'));
+        },2500);
+        Promise.resolve(selection).then(value=>{clearTimeout(timer);if(outputSinkTasks.get(audio)===task)outputSinkTasks.delete(audio);resolve(value);},error=>{clearTimeout(timer);if(outputSinkTasks.get(audio)===task)outputSinkTasks.delete(audio);reject(error);});
+      });
+    }
+    function outputLeaseCurrent(lease){
+      return outputLease===lease&&lease.client===user&&lease.audio===$('remoteAudio')&&
+        (lease.attachable||lease.session===user?.session&&lease.session?.state!=='Terminated'&&lease.generation===callGeneration);
+    }
+    function createOutputLease(prepared=false){
+      return outputLease={client:user,audio:$('remoteAudio'),session:user?.session,generation:callGeneration,
+        attachable:prepared,prepared,desired:'receiver',attempts:0,catalogRetries:0,busy:false,permanentFailure:false,priming:undefined,primedSinkId:undefined,gateUntilRoute:false};
+    }
+    function primeReceiverSink(lease,force=false){
+      if(!outputLeaseCurrent(lease)||typeof lease.audio.setSinkId!=='function')return;
+      const target=receiverTarget();
+      if(!target||!force&&lease.audio.sinkId===target.deviceId)return;
+      // Start setSinkId synchronously inside the original dial/answer gesture;
+      // waiting for SIP negotiation first loses WebKit's transient activation.
+      const pending=selectOutputSink(lease.audio,target.deviceId,true).then(()=>{lease.primedSinkId=target.deviceId;},()=>{});
+      lease.priming=pending;
+    }
+    function scheduleCatalogRetry(lease){
+      if(!outputLeaseCurrent(lease)||lease.catalogTimer||lease.catalogRetries>=3)return;
+      const delay=[120,320,700][lease.catalogRetries++];
+      lease.catalogTimer=setTimeout(()=>{lease.catalogTimer=undefined;if(outputLeaseCurrent(lease))routeCallOutput();},delay);
+    }
+    function outputBinding(audio){
+      const input=outputLease?.bridge?.destination.stream===audio.srcObject?outputLease.bridge.input:audio.srcObject;
+      const stream=input instanceof MediaStream&&user?.session&&outputMediaSessions.get(user.session)===input?input:null;
+      return {stream,tracks:stream?.getAudioTracks().filter(track=>track.readyState==='live').map(track=>track.id).sort().join(',')||''};
+    }
+    function outputBindingMatches(lease,binding=outputBinding(lease.audio)){
+      return lease.boundStream===binding.stream&&lease.boundTracks===binding.tracks;
+    }
+    function playCallOutput(){
+      const audio=$('remoteAudio'),stream=user?.remoteMediaStream;
+      if(outputLease?.bridge)attachOutputBridge(outputLease,stream);
+      if(!outputLease?.bridge&&stream instanceof MediaStream&&audio.srcObject!==stream)audio.srcObject=stream;
+      audio.muted=outputLease?.gateUntilRoute===true;audio.volume=1;
+      if(audio.srcObject instanceof MediaStream)audio.play().catch(()=>{});
+      return audio;
+    }
+    function attemptOutputRoute(lease,explicit=false){
+      if(!outputLeaseCurrent(lease)||lease.busy||lease.permanentFailure||lease.attempts>=2)return Promise.resolve();
+      const audio=lease.audio,mode=lease.desired,binding=outputBinding(lease.audio);
+      if(typeof audio.setSinkId!=='function'){
+        if(explicit)$('audioRouteStatus').textContent='当前浏览器不支持切换听筒和免提';
+        return Promise.resolve();
+      }
+      lease.busy=true;const request=++outputRequest;$('speaker').disabled=true;
+      const current=()=>outputLeaseCurrent(lease)&&request===outputRequest;
+      return (async()=>{
+        try{
+          let target=mode==='receiver'?receiverTarget():outputCatalog.find(device=>outputKind(device)===mode);
+          if(!target){
+            await Promise.race([refreshOutputDevices(),new Promise((_,reject)=>setTimeout(()=>reject(Error('未能读取声音设备')),1500))]);
+            if(!current())return;target=mode==='receiver'?receiverTarget():outputCatalog.find(device=>outputKind(device)===mode);
+          }
+          if(!target){if(mode==='receiver')scheduleCatalogRetry(lease);throw new DOMException(mode==='receiver'?'当前浏览器未识别听筒输出':'当前浏览器未识别免提输出','NotFoundError');}
+          if(lease.priming){const priming=lease.priming;lease.priming=undefined;await priming;if(!current())return;}
+          lease.attempts++;
+          // With a cached receiver, the actual API starts in the original
+          // answer/dial gesture, before SDP or remote autoplay. No media gate.
+          if(binding.tracks&&!outputBindingMatches(lease,binding)&&audio.sinkId===target.deviceId){
+            // Capture/remote attachment can reset the platform route while
+            // sinkId still reports the preselected receiver. Check permission
+            // before leaving that selection, then re-register the live source.
+            outputApplied=false;updateOutputButton();
+            await selectOutputSink(audio,target.deviceId,true);
+            if(!current())return;
+            await selectOutputSink(audio,'');
+            if(!current())return;
+          }
+          const alreadyPrimed=lease.primedSinkId===target.deviceId&&!binding.tracks;
+          await selectOutputSink(audio,target.deviceId,!alreadyPrimed&&lease.prepared&&!binding.tracks&&lease.attempts===1);
+          if(!current())return;
+          if(audio.sinkId!==target.deviceId)throw Error('输出设备尚未切换');
+          lease.boundStream=binding.stream;lease.boundTracks=binding.tracks;
+          lease.gateUntilRoute=false;outputMode=mode;outputApplied=true;updateOutputButton();$('audioRouteStatus').textContent='';
+          if(mode==='receiver')rememberReceiverSink(target.deviceId);
+          playCallOutput();
+        }catch(error){
+          if(!current())return;
+          lease.permanentFailure=['NotAllowedError','SecurityError','NotSupportedError'].includes(error.name);
+          // Keep the first packet from escaping through the loudspeaker while
+          // the receiver route is being negotiated. After this bounded
+          // attempt, release the gate so the call retains an audible fallback.
+          if(lease.gateUntilRoute&&(lease.permanentFailure||lease.attempts>=2||lease.catalogRetries>=3)){
+            lease.gateUntilRoute=false;playCallOutput();
+          }
+          if(error.name!=='InvalidStateError'||lease.attempts>=2||explicit){
+            // Receiver discovery is best-effort on iOS. The raw remote track
+            // remains the audible fallback, so do not report its internal
+            // probe failure as a user-visible error.
+            if(explicit||mode==='speaker')$('audioRouteStatus').textContent=error.name==='TimeoutError'?'声音切换超时，请重试':/^当前/.test(error.message||'')?error.message:'声音切换失败，请重试';
+          }
+        }finally{
+          lease.busy=false;
+          if(current()){
+            $('speaker').disabled=false;
+            // One retry only after real remote metadata exists; permission
+            // denial and unsupported devices are never polled indefinitely.
+            if((!outputApplied||!outputBindingMatches(lease))&&!lease.permanentFailure&&lease.attempts===1&&audio.readyState>=1)
+              setTimeout(()=>{if(outputLeaseCurrent(lease))attemptOutputRoute(lease);},80);
+          }
+        }
+      })();
+    }
+    function primeCallOutput(){
+      releaseOutputBridge(outputLease);
+      if(outputSinkTasks.has($('remoteAudio')))replaceOutputElement(false);
+      const audio=$('remoteAudio');outputFallbackGeneration=undefined;
+      const lease=createOutputLease(true);lease.audio=audio;
+      // A known receiver must win the first audible frame. Keep the local
+      // compatibility element muted until that route is confirmed.
+      lease.gateUntilRoute=Boolean(typeof audio.setSinkId==='function'&&receiverTarget());
+      outputMode='default';outputApplied=false;updateOutputButton();
+      // Preserve the receiver choice in the originating click whenever the
+      // browser has already exposed a real receiver identity.
+      primeReceiverSink(lease);
+      prepareOutputBridge(lease);
+      // Creating the compatibility stream can reset WebKit's effective
+      // hardware route while leaving sinkId unchanged. Reapply the same
+      // receiver inside the original gesture after that stream exists.
+      primeReceiverSink(lease,true);
+      attemptOutputRoute(lease);
+    }
+    function routeCallOutput(mode,explicit=false){
+      const audio=playCallOutput(),session=user?.session;
+      if(!session||session.state==='Terminated')return Promise.resolve();
+      if(!explicit&&outputFallbackGeneration===callGeneration)return Promise.resolve();
+      let lease=outputLease;
+      if(!lease||lease.client!==user||lease.audio!==audio||!lease.attachable&&lease.session!==session)lease=createOutputLease();
+      if(lease.attachable){lease.attachable=false;lease.session=session;lease.generation=callGeneration;}
+      if(explicit){
+        if(lease.busy)return Promise.resolve();
+        lease.desired=mode;lease.attempts=0;lease.permanentFailure=false;outputFallbackGeneration=undefined;
+        prepareOutputBridge(lease);
+      }
+      // A page reopened while a call is already active has no original dial
+      // gesture to prime the graph. Recreate the same single compatibility
+      // stream before routing the live track so a stale raw WebRTC element
+      // cannot fall back to the speaker on the first visible frame.
+      if(!explicit&&mode==='receiver'&&!lease.bridge&&user?.remoteMediaStream)prepareOutputBridge(lease);
+      if(!explicit&&session.state==='Initial'&&!lease.prepared)return Promise.resolve();
+      if(!explicit&&outputApplied&&outputMode===lease.desired&&audio.sinkId&&outputBindingMatches(lease))return Promise.resolve();
+      return attemptOutputRoute(lease,explicit);
+    }
+    function resetCallOutput(keepPrepared=false){
+      const audio=$('remoteAudio'),lease=outputLease;
+      if(keepPrepared&&lease?.attachable&&lease.client===user&&lease.audio===audio){
+        lease.attachable=false;lease.session=user?.session;lease.generation=callGeneration;return;
+      }
+      releaseOutputBridge(lease);outputLease=undefined;outputRequest++;outputMode='default';outputApplied=false;outputFallbackGeneration=undefined;
+      if(!keepPrepared||outputSinkTasks.has(audio)||audio.sinkId)replaceOutputElement(false);
+      $('speaker').disabled=false;updateOutputButton();$('audioRouteStatus').textContent='';
+    }
+    function remoteAudioLoaded(){if(this===$('remoteAudio')&&user?.session)routeCallOutput();}
+    $('remoteAudio').addEventListener('loadedmetadata',remoteAudioLoaded);
+    navigator.mediaDevices?.addEventListener('devicechange',()=>{refreshOutputDevices().then(()=>{if(user?.session&&user.session.state!=='Terminated')routeCallOutput();}).catch(()=>{});});
+    refreshOutputDevices().catch(()=>{});
+    function updateDuration(){if(callStartedAt===undefined)return;const seconds=Math.max(0,Math.floor((performance.now()-callStartedAt)/1000));const parts=[Math.floor(seconds/60)%60,seconds%60];if(seconds>=3600)parts.unshift(Math.floor(seconds/3600));$('callDuration').textContent=parts.map(x=>String(x).padStart(2,'0')).join(':');}
+    function stopDuration(){updateDuration();clearInterval(callClock);callClock=undefined;callStartedAt=undefined;}
+    function startDuration(){if(callStartedAt!==undefined)return;callStartedAt=performance.now();$('callDuration').hidden=false;updateDuration();callClock=setInterval(updateDuration,250);}
+    document.addEventListener('visibilitychange',updateDuration);
+    function selectPanel(name){if(name==='phone'&&backPreview)clearBackPreview();document.body.dataset.panel=name;if(name==='sms'){delete document.body.dataset.callView;}else if(user?.session&&user.session.state!=='Terminated'){document.body.dataset.callView=user.session.state==='Established'?'active':callDirection==='incoming'?'ringing':'calling';}document.body.classList.toggle('conversation-open',name==='sms'&&!$('smsCompose').hidden&&!user?.session);for(const key of ['phone','sms']){$(key+'Panel').hidden=key!==name;$(key+'Tab').setAttribute('aria-selected',String(key===name));}$('pageTitle').textContent=name==='phone'?'电话':'信息';if(name==='sms')loadMessages();resizePhone();}
+    function fitPhoneViewport(){
+      if(document.visibilityState==='hidden')return;
+      const viewport=window.visualViewport,height=Math.round(viewport?.height||innerHeight);
+      if(height>0&&(!viewport||viewport.scale<=1.01))document.documentElement.style.setProperty('--phone-viewport',`${height}px`);
+      const dial=$('dial');if(dial.hidden||$('phonePanel').hidden)return;
+      dial.style.removeProperty('--dial-key');
+      const grid=!$('idleKeypad').hidden?$('idleKeypad'):!$('keypad').hidden?$('keypad'):null;
+      if(grid){
+        // Layout dimensions exclude :active and entry-animation transforms.
+        const style=getComputedStyle(dial),key=grid.querySelector('button'),size=key.offsetWidth;
+        let fitted=size;
+        if(innerHeight<=480&&innerWidth>=500)fitted=Math.min(size,Math.floor((dial.clientHeight-18)/4));
+        else{
+          const children=[...dial.children].filter(el=>!el.hidden&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).position!=='absolute');
+          const needed=children.reduce((sum,el)=>{const css=getComputedStyle(el);return sum+el.offsetHeight+parseFloat(css.marginTop||0)+parseFloat(css.marginBottom||0);},0)+(children.length-1)*parseFloat(style.rowGap||0);
+          fitted=Math.min(size,Math.floor(size-Math.max(0,needed-dial.clientHeight)/5));
+        }
+        dial.style.setProperty('--dial-key',Math.max(38,fitted)+'px');
+      }
+      if($('number').disabled)$('numberMenu').hidden=true;
+    }
+    let viewportFrame;const resizePhone=()=>{cancelAnimationFrame(viewportFrame);viewportFrame=requestAnimationFrame(fitPhoneViewport);};
+    window.visualViewport?.addEventListener('resize',resizePhone);window.addEventListener('resize',resizePhone);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resizePhone();});new MutationObserver(resizePhone).observe($('phonePanel'),{subtree:true,attributes:true,attributeFilter:['hidden'],childList:true});new ResizeObserver(resizePhone).observe(document.querySelector('main'));fitPhoneViewport();
+    $('minimizeCall').onclick=()=>selectPanel('sms');$('phoneTab').onclick=()=>selectPanel('phone');$('smsTab').onclick=()=>selectPanel('sms');
+    function appendNumber(value){if(!$('number').disabled){$('number').value=($('number').value+value).slice(0,32);$('numberMenu').hidden=true;}}
+    // Read-only number display never requests the OS keyboard. Clipboard access
+    // happens only after the person's explicit Paste/Copy gesture.
+    const glassMotion=matchMedia('(prefers-reduced-motion: reduce)');
+    const tabBar=document.querySelector('.bottom-tabs');let tabDrag,suppressTabClick=false;
+    function positionTabLens(drag,clientX){
+      // Absolute rail coordinates let a new press pick up the lens anywhere,
+      // rather than requiring a drag that starts on the previous selection.
+      const raw=(clientX-drag.firstCenter)/drag.travel;
+      drag.progress=raw<0?Math.max(-.1,raw*.15):raw>1?Math.min(1.1,1+(raw-1)*.15):raw;
+      const progress=Math.max(0,Math.min(1,drag.progress));
+      tabBar.dataset.preview=progress>=.5?'sms':'phone';
+      tabBar.style.setProperty('--tab-progress',String(drag.progress));
+      tabBar.style.setProperty('--glass-angle',`${115+progress*60}deg`);
+      tabBar.style.setProperty('--tab-stretch',glassMotion.matches?'1':String(1.035+.035*Math.sin(progress*Math.PI)));
+      tabBar.style.setProperty('--tab-squash',glassMotion.matches?'1':'.98');
+      tabBar.style.setProperty('--tab-lift',glassMotion.matches?'0px':'-1px');
+      $('phoneTab').style.setProperty('--tab-emphasis',String(1-progress));$('smsTab').style.setProperty('--tab-emphasis',String(progress));
+    }
+    function endTabDrag(cancelled=false){
+      const drag=tabDrag;if(!drag)return;tabDrag=undefined;
+      if(tabBar.hasPointerCapture(drag.id))tabBar.releasePointerCapture(drag.id);
+      delete tabBar.dataset.dragging;delete tabBar.dataset.pressed;delete tabBar.dataset.preview;
+      // Restore the selected-page CSS target; transitions retain their current
+      // presentation position even when a second gesture interrupts settling.
+      if(!cancelled){
+        const target=drag.progress>=.5?'sms':'phone';
+        if(document.body.dataset.panel!==target)selectPanel(target);
+      }
+      for(const name of ['--tab-progress','--tab-stretch','--tab-squash','--tab-lift','--glass-angle'])tabBar.style.removeProperty(name);
+      for(const name of ['phone','sms'])$(name+'Tab').style.removeProperty('--tab-emphasis');
+    }
+    tabBar.onpointerdown=event=>{
+      if(event.button!==0||!event.isPrimary||tabDrag)return;
+      const box=tabBar.getBoundingClientRect();if(!box.width||!box.height)return;
+      const travel=parseFloat(getComputedStyle(tabBar,'::before').width);
+      if(!(travel>0))return;
+      event.preventDefault();suppressTabClick=true;
+      tabDrag={id:event.pointerId,x:event.clientX,y:event.clientY,travel,
+        firstCenter:box.left+parseFloat(getComputedStyle(tabBar).borderLeftWidth)+5+travel/2,progress:0,moved:false};
+      tabBar.dataset.pressed='true';
+      positionTabLens(tabDrag,event.clientX);
+      tabBar.setPointerCapture(event.pointerId);
+    };
+    tabBar.onpointermove=event=>{
+      const drag=tabDrag;if(!drag||drag.id!==event.pointerId)return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      if(!drag.moved&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){endTabDrag(true);return;}
+      if(!drag.moved&&Math.abs(dx)<.75)return;
+      drag.moved=true;event.preventDefault();tabBar.dataset.dragging='true';
+      positionTabLens(drag,event.clientX);
+    };
+    tabBar.onpointerup=event=>{if(tabDrag?.id===event.pointerId)endTabDrag(!tabBar.getClientRects().length||Math.abs(event.clientY-tabDrag.y)>64);};
+    tabBar.onpointercancel=tabBar.onlostpointercapture=event=>{if(tabDrag?.id===event.pointerId)endTabDrag(true);};
+    tabBar.addEventListener('click',event=>{if(suppressTabClick&&event.detail>0){event.preventDefault();event.stopImmediatePropagation();}suppressTabClick=false;},true);
+    tabBar.onkeydown=event=>{
+      const names=['phone','sms'];let index=names.indexOf(document.body.dataset.panel);
+      if(event.key==='ArrowRight'||event.key==='End')index=1;else if(event.key==='ArrowLeft'||event.key==='Home')index=0;else return;
+      event.preventDefault();endTabDrag(true);if(document.body.dataset.panel!==names[index])selectPanel(names[index]);$(names[index]+'Tab').focus();
+    };
+    window.addEventListener('blur',()=>endTabDrag(true));window.addEventListener('resize',()=>endTabDrag(true));
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')endTabDrag(true);});
+    document.addEventListener('pointerdown',event=>{
+      if(glassMotion.matches)return;
+      const control=event.target.closest('.dial-grid button,#keypad button,.icon-button,.account>summary,.sim-card-button,.call-round,#sendButton,.control-icon');
+      if(!control)return;const box=control.getBoundingClientRect();if(!box.width||!box.height)return;
+      const angle=Math.atan2(event.clientY-box.top-box.height/2,event.clientX-box.left-box.width/2)*180/Math.PI+90;
+      control.style.setProperty('--glass-angle',`${Math.round(angle)}deg`);
+    },{passive:true});
+    const number=$('number');let numberPress,numberMoved=false;
+    number.onpointerdown=event=>{if(number.disabled)return;event.preventDefault();numberPress={at:performance.now(),x:event.clientX,y:event.clientY};numberMoved=false;number.setPointerCapture(event.pointerId);};
+    number.onpointermove=event=>{if(numberPress&&Math.hypot(event.clientX-numberPress.x,event.clientY-numberPress.y)>12)numberMoved=true;};
+    function positionNumberMenu(){
+      const menu=$('numberMenu');if(menu.hidden)return;
+      const numberBox=number.parentElement.getBoundingClientRect(),header=document.querySelector('body>header').getBoundingClientRect();
+      menu.dataset.placement=numberBox.top-header.bottom>=menu.offsetHeight+16?'above':'within';
+    }
+    number.onpointerup=event=>{if(!numberPress||number.disabled)return;const held=performance.now()-numberPress.at;numberPress=undefined;if(numberMoved)return;if(held>=500&&number.value)copyNumber();else{$('numberMenu').hidden=!$('numberMenu').hidden;$('copyNumber').disabled=!number.value;positionNumberMenu();}};
+    number.onpointercancel=()=>{numberPress=undefined;};number.oncontextmenu=event=>event.preventDefault();
+    async function copyNumber(){if(!number.value||number.disabled)return;$('numberMenu').hidden=true;try{await navigator.clipboard.writeText(number.value);$('numberMenu').hidden=true;}catch{$('numberMenu').hidden=false;$('copyNumber').disabled=false;positionNumberMenu();}}
+    $('copyNumber').onclick=copyNumber;
+    $('pasteNumber').onclick=async()=>{if(number.disabled)return;$('numberMenu').hidden=true;try{const text=await navigator.clipboard.readText();if(number.disabled)return;const value=text.trim().replace(/^tel:/i,'').replace(/[\s().-]/g,'');if(!/^\+?[0-9*#]{1,31}$/.test(value)){$('callStatus').textContent='剪贴板中没有可用的电话号码';return;}number.value=value;$('numberMenu').hidden=true;}catch{$('callStatus').textContent='未能粘贴，请再次点“粘贴”并允许系统粘贴提示';}};
+    document.addEventListener('pointerdown',event=>{if(!event.target.closest('.number-wrap'))$('numberMenu').hidden=true;});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')$('numberMenu').hidden=true;});
+    window.addEventListener('resize',()=>requestAnimationFrame(positionNumberMenu));
+    // Native-like long-press actions commit on pointer-up; cancellation or
+    // sliding off the key never leaves a digit or a running timer behind.
+    function longKey(key,shortAction,longAction){let down,suppressClick=false;key.onpointerdown=event=>{if(event.button!==0||key.disabled||number.disabled)return;suppressClick=false;down={at:performance.now(),x:event.clientX,y:event.clientY};key.setPointerCapture(event.pointerId);};key.onpointerup=event=>{if(!down)return;const press=down;down=undefined;suppressClick=true;if(number.disabled||Math.hypot(event.clientX-press.x,event.clientY-press.y)>18)return;(performance.now()-press.at>=500?longAction:shortAction)();};key.onpointercancel=()=>{down=undefined;};key.onlostpointercapture=()=>{down=undefined;};key.oncontextmenu=event=>event.preventDefault();key.onclick=()=>{if(suppressClick){suppressClick=false;return;}if(!number.disabled)shortAction();};}
+    for(const key of document.querySelectorAll('[data-dial]')){const value=key.dataset.dial;key.addEventListener('pointerdown',warmReceiverOutput,{passive:true});if(value==='0')longKey(key,()=>appendNumber('0'),()=>appendNumber('+'));else key.onclick=()=>appendNumber(value);}
+    longKey($('deleteDigit'),()=>{if(!number.disabled)number.value=number.value.slice(0,-1);},()=>{if(!number.disabled)number.value='';});
+
+    const setStatus = (text, kind = '') => { $('callStatus').textContent = text; $('callStatus').className = `status ${kind}`; };
+    const setLogin = (text, kind = '') => { $('loginStatus').textContent = text; $('loginStatus').className = `status ${kind}`; };
+    const setConnection = text => { $('connectionStatus').textContent = text; };
+    const validNumber = value => value.trim().replace(/[\s()-]/g, '').match(/^(?:\+?[1-9][0-9]{6,14}|10010)$/);
+    const showCall = visible => { $('dial').hidden = !visible; $('login').hidden = visible; };
+    function prepareRinger() {
+      try{ringContext ||= new AudioContext();ringContext.resume().catch(()=>{});}catch(_){}
+    }
+    function stopRinging() {
+      clearInterval(ringTimer);ringTimer=undefined;
+      for(const node of ringNodes){try{node.stop();node.disconnect();}catch(_){}}
+      ringNodes=[];document.title='原卡电话';
+    }
+    function startRinging() {
+      stopRinging();document.title='原卡来电';
+      const ring=()=>{
+        if(!ringContext || ringContext.state!=='running')return;
+        const gain=ringContext.createGain(),start=ringContext.currentTime;
+        gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.08,start+.03);
+        gain.gain.setValueAtTime(.08,start+.8);gain.gain.linearRampToValueAtTime(0,start+.85);
+        gain.connect(ringContext.destination);
+        for(const frequency of [440,480]){
+          const oscillator=ringContext.createOscillator();oscillator.frequency.value=frequency;
+          oscillator.connect(gain);oscillator.start(start);oscillator.stop(start+.9);ringNodes.push(oscillator);
+          oscillator.onended=()=>{oscillator.disconnect();ringNodes=ringNodes.filter(node=>node!==oscillator);if(!ringNodes.length)gain.disconnect();};
+        }
+      };
+      ring();ringTimer=setInterval(ring,3500);
+    }
+    function showIncoming(recovered=false) {
+      callDirection='incoming';document.body.dataset.callView='ringing';showCall(true);
+      selectPanel('phone');
+      const number=user?.session?.remoteIdentity?.uri?.user || '';
+      $('caller').textContent=/^\+?[0-9]{3,15}$/.test(number)?number:'未显示号码';$('number').value=/^\+?[0-9]{3,15}$/.test(number)?number:'';
+      const request=user?.session?.request;
+      const header=name=>{const values=request?.getHeaders?.(name);return Array.isArray(values)&&values.length===1?values[0]:undefined;};
+      const origin=header('X-GSM-Device');
+      const device=origin==='original'?'TYYH':origin==='xiaomi'?'MI':undefined;
+      const sim=header('X-GSM-SIM');
+      $('incomingSource').textContent=[device,/^[12]$/.test(sim||'')?'SIM '+sim:undefined,'来电'].filter(Boolean).join(' · ');
+      if(!recovered)incomingAction=false;$('answer').disabled=incomingAction;$('decline').disabled=incomingAction;
+      $('incoming').hidden=false;setStatus('来电等待接听');startRinging();
+    }
+    function resetCallControls(keepPrepared=false) {
+      $('callSim').disabled=keepPrepared;document.querySelectorAll('[data-call-sim],[data-call-device]').forEach(button=>button.disabled=keepPrepared);$('callDevice').disabled=keepPrepared;
+      delete document.body.dataset.callView;
+      stopRinging();incomingAction=false;stopDuration();$('idleKeypad').hidden=false;$('call').hidden=false;$('deleteDigit').hidden=false;$('hangup').hidden=true;
+      callGeneration++;microphoneMuted=false;digitQueue=Promise.resolve();resetCallOutput(keepPrepared);
+      $('callControls').hidden=true;$('keypad').hidden=true;$('digits').textContent='';$('controlStatus').textContent='';
+      $('muteLabel').textContent='静音';$('mute').setAttribute('aria-pressed','false');$('mute').disabled=false;
+      $('keypadToggle').setAttribute('aria-expanded','false');$('number').disabled=false;$('number').placeholder='';
+    }
+    function outgoingAudioTracks() {
+      const senderTracks=user?.session?.sessionDescriptionHandler?.peerConnection?.getSenders()
+        .map(sender=>sender.track).filter(track=>track?.kind==='audio') || [];
+      const localTracks=user?.localMediaStream?.getAudioTracks() || [];
+      return [...new Set([...senderTracks,...localTracks])].filter(track=>track.readyState==='live');
+    }
+    function setMicrophoneMuted(muted) {
+      if(user?.session?.state!=='Established')throw Error('尚未接通');
+      const tracks=outgoingAudioTracks();
+      if(!tracks.length)throw Error('麦克风尚未就绪');
+      // Update both the SDK state and the actual sending/source tracks. Verify
+      // the result instead of displaying success from a requested SDK state.
+      muted?user.mute():user.unmute();
+      for(const track of tracks)track.enabled=!muted;
+      if(tracks.some(track=>track.enabled===muted))throw Error('无法切换静音，请重试');
+      microphoneMuted=muted;$('muteLabel').textContent=muted?'取消静音':'静音';
+      $('mute').setAttribute('aria-pressed',String(muted));
+    }
+    function sendDigit(tone) {
+      if(!/^[0-9*#]$/.test(tone) || user?.session?.state!=='Established')return;
+      const generation=callGeneration,currentUser=user;
+      $('digits').textContent=($('digits').textContent+tone).slice(-32);
+      digitQueue=digitQueue.then(async()=>{
+        if(generation!==callGeneration || currentUser!==user || user?.session?.state!=='Established')return;
+        await user.sendDTMF(tone);
+        await new Promise(resolve=>setTimeout(resolve,180));
+      }).catch(()=>{if(generation===callGeneration)$('controlStatus').textContent='按键未发送，请重试';});
+    }
+    async function resetConnection(message = '已断开', keepRinger = false, cancelRestore = true) {
+      if(cancelRestore){connectionEpoch++;restoreController?.abort();}
+      stopIncomingWatch();clearTimeout(registrationTimer);registrationTimer=undefined;
+      const prior = user; user = undefined;closeClientIce(prior);
+      showCall(false); $('incoming').hidden = true; $('disconnect').hidden = true;
+      resetCallControls();
+      $('connect').disabled = false;
+      setConnection(message);
+      if (prior) { try { await prior.disconnect(); } catch (_) {} }
+      if(!keepRinger){ringContext?.close().catch(()=>{});ringContext=undefined;}
+    }
+    function makeUser(credentials) {
+      const username = credentials?.username, password = credentials?.password;
+      if (username !== 'remote' || !/^[A-Za-z0-9_-]{24,128}$/.test(password || '')) throw new Error('电话连接信息不可用');
+      const ice=checkedIceConfiguration(credentials);
+      if(credentials.sip_domain) {
+        if(!/^[A-Za-z0-9.-]{1,253}$/.test(credentials.sip_domain)) throw new Error('电话连接地址不可用');
+        domain=credentials.sip_domain;
+      }
+      clientContact=crypto.randomUUID().replaceAll('-','');
+      let connectedUser;
+      const currentOnly = callback => (...args) => {if(user===connectedUser)callback(...args);};
+      connectedUser = new SimpleUser(ws, {
+        sendDTMFUsingSessionDescriptionHandler: true,
+        media: { constraints: { audio: true, video: false }, remote: session => remoteOutputTarget(connectedUser,session) },
+        userAgentOptions: {
+          uri: UserAgent.makeURI(`sip:${username}@${domain}`),
+          contactName:clientContact,
+          authorizationUsername: username,
+          authorizationPassword: password,
+          sessionDescriptionHandlerFactoryOptions: {
+            peerConnectionConfiguration: { iceServers: ice.servers }
+          },
+          logBuiltinEnabled: false,
+          displayName: 'Original SIM remote'
+        },
+        delegate: {
+          onServerConnect: currentOnly(() => setLogin('已连接，正在注册…')),
+          onServerDisconnect: currentOnly(() => { clearTimeout(registrationTimer);registrationTimer=undefined;stopIncomingWatch();stopRinging();if(!restoreCallView()){$('incoming').hidden=true;showCall(false);} $('connect').disabled = false; setConnection('连接已断开'); }),
+          onRegistered: currentOnly(() => { clearTimeout(registrationTimer);registrationTimer=undefined; showCall(true); $('disconnect').hidden = false; setConnection('已连接'); setLogin('');restoreCallView();watchIncoming(); }),
+          onUnregistered: currentOnly(() => { clearTimeout(registrationTimer);registrationTimer=undefined;stopIncomingWatch();stopRinging();if(!restoreCallView()){$('incoming').hidden=true;showCall(false);} $('connect').disabled = false; setConnection('尚未连接'); }),
+          onCallCreated: currentOnly(() => { callDirection='outgoing';selectPanel('phone');stopIncomingWatch();resetCallControls(true);routeCallOutput();document.body.dataset.callView='calling';$('callDuration').hidden=true;$('idleKeypad').hidden=true;$('call').hidden=true;$('deleteDigit').hidden=true;$('hangup').hidden=false;$('hangup').disabled = false; $('call').disabled = true;$('number').disabled=true;$('number').placeholder='未显示号码'; }),
+          onCallReceived: currentOnly(() => showIncoming()),
+          onCallAnswered: currentOnly(() => { routeCallOutput();document.body.dataset.callView='active';showCall(true);startDuration();navigator.serviceWorker?.controller?.postMessage({type:'clear-call-notifications'});stopRinging();$('incoming').hidden=true;$('hangup').disabled = false; $('call').disabled = true; $('callControls').hidden = false; setStatus('通话中', 'good'); }),
+          onCallHangup: currentOnly(() => { $('incoming').hidden = true; $('hangup').disabled = true; $('call').disabled = false;resetCallControls();setStatus('通话已结束');watchIncoming(); }),
+          onCallHold: currentOnly(held => setStatus(held ? '已保持' : '通话中', held ? '' : 'good'))
+        }
+      });
+      const manager=connectedUser.sessionManager,setupRemoteMedia=manager.setupRemoteMedia;
+      manager.setupRemoteMedia=function(session){
+        const result=setupRemoteMedia.call(this,session);
+        if(user===connectedUser&&connectedUser.session===session){
+          routeCallOutput();
+        }
+        return result;
+      };
+      user=connectedUser;clientIceStates.set(connectedUser,ice);maintainClientIce(connectedUser,ice);return connectedUser;
+    }
+    async function connect(credentials) {
+      if(user?.session)return true;
+      const epoch=++connectionEpoch;
+      $('connect').disabled = true;let current;
+      try {
+        if (user) await resetConnection('已断开', true, false);
+        if(epoch!==connectionEpoch)return false;
+        $('connect').disabled = true; current=makeUser(credentials);
+        registrationTimer = setTimeout(() => { if(user!==current)return;setLogin('连接超时，请重试', 'error'); resetConnection('连接超时'); }, 15000);
+        await current.connect();
+        if(user!==current || epoch!==connectionEpoch)return false;
+        await current.register({requestDelegate: {onReject: () => { if(user!==current)return;setLogin('账号或密码不正确', 'error'); resetConnection('尚未连接'); }}});
+        return true;
+      }
+      catch (e) { if(epoch!==connectionEpoch || (current && user!==current))return false;setLogin(e.message || '连接失败', 'error'); await resetConnection('连接失败'); return false; }
+    }
+    function restorePhone() {
+      // A notification focus and its message can arrive together. Share the
+      // complete restore, including closing the previous transport.
+      if(restorePromise)return restorePromise;
+      if(user?.session || registrationTimer)return Promise.resolve(true);
+      restorePromise=restorePhoneConnection().finally(()=>{restorePromise=undefined;});
+      return restorePromise;
+    }
+    async function restorePhoneConnection() {
+      $('connect').disabled = true;setLogin('正在连接…');
+      const epoch=connectionEpoch,controller = new AbortController();restoreController=controller;
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response=await fetch('/sms/api/calls/session',{credentials:'same-origin',cache:'no-store',
+          redirect:'error',signal:controller.signal,headers:{'X-Phone-Gateway':'1'}});
+        if(epoch!==connectionEpoch)return false;
+        if(!response.ok) {
+          if(response.status===401){$('loginForm').hidden=false;$('connect').hidden=true;setLogin('');}
+          else setLogin('电话连接信息暂不可用','error');
+          $('connect').disabled=false;return;
+        }
+        const credentials = await response.json();
+        if(epoch!==connectionEpoch || user?.session)return false;
+        $('loginForm').hidden=true;$('connect').hidden=false;$('logout').hidden=false;
+        clearTimeout(timeout);
+        syncNotificationSubscription().catch(()=>{});
+        await connect(credentials);
+      } catch(error) {
+        if(epoch!==connectionEpoch)return false;
+        setLogin(error.name === 'AbortError' ? '连接超时，请重试' : '暂时无法连接电话，请稍后重试','error');
+        $('connect').disabled=false;
+      } finally { clearTimeout(timeout);if(restoreController===controller)restoreController=undefined; }
+    }
+    $('connect').onclick = () => {prepareRinger();return restorePhone();};
+    $('loginForm').onsubmit = async event => {
+      event.preventDefault();if($('signIn').disabled)return;
+      prepareRinger();$('signIn').disabled=true;setLogin('正在登录…');
+      try {
+        await callAPI('login',{username:$('username').value.trim(),password:$('password').value});
+        $('password').value='';await restorePhone();
+      }catch(error){setLogin(error.message || '登录失败，请重试','error');}
+      finally{$('signIn').disabled=false;}
+    };
+    $('logout').onclick=async()=>{
+      if(user?.session){setStatus('请先结束通话再退出登录');return;}
+      connectionEpoch++;restoreController?.abort();
+      notificationGeneration++;$('logout').disabled=true;$('enableNotifications').disabled=true;
+      try{
+        const registration=notificationRegistration?await notificationRegistration:null;
+        const current=await registration?.pushManager.getSubscription();
+        await notificationWrite('logout',{...(current?{endpoint:current.endpoint}:{})});
+        if(current)await current.unsubscribe();
+        clearMessageHistory();await resetConnection();$('logout').hidden=true;$('loginForm').hidden=false;$('connect').hidden=true;
+        $('notificationStatus').textContent='已关闭';$('enableNotifications').textContent='开启来电提醒';setLogin('');
+      }catch(error){setLogin(error.message || '退出失败，请重试','error');}
+      finally{$('logout').disabled=false;$('enableNotifications').disabled=false;}
+    };
+    // The native component supplies arguments directly through WebKit, never
+    // through a URL, persisted script, DOM password field or console output.
+    window.originalCardConnect = credentials => {
+      if (!window.__originalCardVoice || credentials?.username !== 'remote' ||
+          !/^[A-Za-z0-9_-]{24,128}$/.test(credentials?.password || '')) return false;
+      return connect(credentials);
+    };
+    $('disconnect').onclick = () => resetConnection();
+    async function incomingCommand(action) {
+      if(incomingAction || !user?.session)return;
+      incomingAction=true;$('answer').disabled=true;$('decline').disabled=true;stopRinging();
+      try{
+        prepareRinger();if(action==='answer')primeCallOutput();await user[action]();
+        if(action==='answer')$('remoteAudio').play().catch(()=>{});
+        $('incoming').hidden=true;
+      }catch(_){
+        if(user?.session && user.session.state!=='Terminated'){
+          incomingAction=false;$('answer').disabled=false;$('decline').disabled=false;
+          setStatus(action==='answer'?'接听失败，请重试':'拒绝失败，请重试','error');startRinging();
+        }
+      }
+    }
+    const notificationsSupported='serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    function isApplePhone(){return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);}
+    const isIPhone=isApplePhone();
+    const standalone=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    let notificationRegistration,notificationGeneration=0,notificationMutation=Promise.resolve();
+    const receivingCallID = value => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+    async function callAPI(path,body,signal) {
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+      const abort=()=>controller.abort();if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
+      try {
+        const response=await fetch(`/sms/api/calls/${path}`,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
+          headers:{'X-Phone-Gateway':'1',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+        if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error || (response.status===401?'请登录电话':'暂时无法完成，请重试'));}
+        return await response.json();
+      } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+    }
+    function stopIncomingWatch() {watchGeneration++;watchController?.abort();watchController=undefined;}
+    function watchIncoming() {
+      stopIncomingWatch();
+      if(document.visibilityState!=='visible' || !user || user.session || $('connectionStatus').textContent!=='已连接')return;
+      const generation=watchGeneration,contact=clientContact,connectedUser=user;
+      watchController=new AbortController();const signal=watchController.signal;
+      (async()=>{
+        while(generation===watchGeneration && !signal.aborted){
+          try{
+            const result=await callAPI('listen',{contact},signal);
+            if(generation!==watchGeneration || document.visibilityState!=='visible' || connectedUser!==user || user.session)break;
+            for(const call of result.calls || []){
+              if(!receivingCallID(call.id) || call.expiresAt<=Date.now())continue;
+              // Readiness is tied to this REGISTER contact, never to an old
+              // suspended tab. The actual SIP invitation still shows Answer.
+              const readiness=await callAPI('ready',{id:call.id,contact},signal);
+              if(readiness.registered===false){setConnection('电话已在其他设备连接');$('connect').disabled=false;showCall(false);stopIncomingWatch();break;}
+            }
+          }catch(error){
+            if(signal.aborted)break;
+            if(error.message==='请登录电话')break;
+            await new Promise(resolve=>setTimeout(resolve,1000));
+          }
+          await new Promise(resolve=>setTimeout(resolve,250));
+        }
+      })();
+    }
+    document.addEventListener('visibilitychange',()=>{
+      if(document.visibilityState==='visible')resumeIncoming();else stopIncomingWatch();
+    });
+    function restoreCallView() {
+      const session=user?.session;
+      if(!session || session.state==='Terminated')return false;
+      selectPanel('phone');showCall(true);
+      $('idleKeypad').hidden=true;$('call').hidden=true;$('deleteDigit').hidden=true;
+      $('hangup').hidden=false;$('hangup').disabled=false;$('number').disabled=true;
+      if(session.state==='Established'){
+        document.body.dataset.callView='active';$('incoming').hidden=true;
+        $('callControls').hidden=false;startDuration();updateDuration();
+        $('muteLabel').textContent=microphoneMuted?'取消静音':'静音';
+        $('mute').setAttribute('aria-pressed',String(microphoneMuted));
+        setStatus('通话中','good');$('remoteAudio').play().catch(()=>{});routeCallOutput();
+      }else if(callDirection==='incoming')showIncoming(true);
+      else{document.body.dataset.callView='calling';$('incoming').hidden=true;setStatus('正在呼叫…');}
+      return true;
+    }
+    async function resumeIncoming() {
+      if(restoreCallView()){
+        if($('connectionStatus').textContent==='已连接' || resumeCallPromise)return;
+        const current=user;
+        resumeCallPromise=(async()=>{try{await current.connect();if(user!==current)return;await current.register();if(user===current)restoreCallView();}catch{if(user===current)setStatus('连接中断，正在恢复…','error');}finally{resumeCallPromise=undefined;}})();
+        return resumeCallPromise;
+      }
+      if(standalone || $('logout').hidden===false)await restorePhone();
+    }
+    window.addEventListener('pageshow',()=>resumeIncoming());
+    function notificationKey(value) {
+      const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,char=>char.charCodeAt(0));
+    }
+    async function openNotifiedCall(id) {
+      if(!receivingCallID(id) || user?.session)return;
+      try {
+        const call=await callAPI(`call/${id}`);
+        if(user?.session)return;
+        if(!call.active){setStatus('该来电已结束');return;}
+        setStatus('正在连接来电…');
+        if(!user?.session){
+          await restorePhone();
+        }
+        // Answer still requires the visible Answer button. A notification may
+        // arrive late; it must never auto-answer a different pending call.
+      }catch(error){setStatus(error.message || '请连接电话后接听','error');if(error.message==='请登录电话' && !user?.session)await restorePhone();}
+    }
+    async function syncNotificationSubscription() {
+      if(!notificationRegistration || Notification.permission!=='granted' || $('enableNotifications').disabled)return;
+      const generation=++notificationGeneration;
+      const registration=await notificationRegistration,current=await registration.pushManager.getSubscription();
+      if(current){
+        const payload=await notificationSubscription(registration,current);
+        if(generation!==notificationGeneration)return;
+        await notificationWrite('subscribe',payload,generation);
+        if(generation!==notificationGeneration)return;
+        $('notificationStatus').textContent='已开启';$('enableNotifications').textContent='关闭来电提醒';
+      }
+    }
+    function notificationWrite(path,body,generation) {
+      const request=notificationMutation.catch(()=>{}).then(()=>{
+        if(generation!==undefined && generation!==notificationGeneration)return;
+        return callAPI(path,body);
+      });
+      notificationMutation=request;return request;
+    }
+    async function notificationSubscription(registration,subscription) {
+      const payload=subscription.toJSON(),worker=registration.active;
+      if(!worker || typeof MessageChannel==='undefined')return payload;
+      const channel=new MessageChannel();
+      const supported=await new Promise(resolve=>{
+        let finished=false;
+        const done=value=>{if(finished)return;finished=true;clearTimeout(timer);channel.port1.close();channel.port2.close();resolve(value);};
+        const timer=setTimeout(()=>done(false),800);
+        channel.port1.onmessage=event=>done(event.data?.type==='notification-capabilities' && event.data.declarative===true);
+        try{worker.postMessage({type:'notification-capabilities'},[channel.port2]);}catch(_){done(false);}
+      });
+      if(supported)payload.declarative=true;
+      return payload;
+    }
+    if(notificationsSupported && (!isIPhone || standalone)){
+      $('notifications').hidden=false;
+      notificationRegistration=navigator.serviceWorker.register('./service-worker.js',{scope:'/call/',updateViaCache:'none'});
+      notificationRegistration.catch(()=>{$('notificationStatus').textContent='来电提醒暂不可用';});
+      navigator.serviceWorker.addEventListener('controllerchange',()=>syncNotificationSubscription().catch(()=>{}));
+      syncNotificationSubscription().catch(()=>{});
+      $('enableNotifications').onclick=async()=>{
+        const button=$('enableNotifications');if(button.disabled)return;
+        notificationGeneration++;button.disabled=true;
+        try{
+          // Request permission in the direct tap, before any network await.
+          const permissionPromise=Notification.permission==='default'?Notification.requestPermission():Promise.resolve(Notification.permission);
+          const permission=await permissionPromise;
+          if(permission!=='granted')throw Error('请在系统设置中允许电话通知');
+          const registration=await notificationRegistration;
+          let current=await registration.pushManager.getSubscription();
+          if(current && button.textContent==='关闭来电提醒'){
+            await notificationWrite('unsubscribe',{endpoint:current.endpoint});await current.unsubscribe();
+            $('notificationStatus').textContent='已关闭';button.textContent='开启来电提醒';return;
+          }
+          if(!current){const key=await callAPI('key');current=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:notificationKey(key.publicKey)});}
+          await notificationWrite('subscribe',await notificationSubscription(registration,current));$('notificationStatus').textContent='已开启';button.textContent='关闭来电提醒';
+        }catch(error){$('notificationStatus').textContent=error.message || '无法开启来电提醒，请重试';}
+        finally{button.disabled=false;syncNotificationSubscription().catch(()=>{});}
+      };
+      navigator.serviceWorker.addEventListener('message',event=>{
+        if(event.data?.type==='incoming-notification')openNotifiedCall(event.data.id);
+      });
+    }
+    if(isIPhone && !standalone){$('notifications').hidden=false;$('enableNotifications').hidden=true;$('notificationStatus').textContent='在 Safari 中点共享→添加到主屏幕，再从主屏幕打开并开启来电提醒';}
+    const notified=location.hash.match(/^#incoming=([0-9a-f-]{36})$/);
+    if(notified){history.replaceState(null,'',location.pathname);openNotifiedCall(notified[1]);}
+    if(standalone && !notified)restorePhone();
+    $('answer').onclick = () => incomingCommand('answer');
+    $('decline').onclick = () => incomingCommand('decline');
+    $('callDevice').value=['original','xiaomi'].includes(localStorage.getItem('outgoingDevice'))?localStorage.getItem('outgoingDevice'):'original';
+    function renderCallDevice(){const device=$('callDevice').value;document.querySelectorAll('[data-call-device]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.callDevice===device)));}
+    $('callDevice').onchange=()=>{if(['original','xiaomi'].includes($('callDevice').value)){localStorage.setItem('outgoingDevice',$('callDevice').value);renderCallDevice();}};
+    document.querySelectorAll('[data-call-device]').forEach(button=>button.onclick=()=>{if($('callDevice').disabled)return;$('callDevice').value=button.dataset.callDevice;$('callDevice').onchange();button.closest('details').open=false;});
+    renderCallDevice();
+    $('callSim').value=['1','2'].includes(localStorage.getItem('outgoingSim'))?localStorage.getItem('outgoingSim'):'1';
+    function renderCallSim(){const slot=$('callSim').value;document.querySelectorAll('[data-call-sim]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.callSim===slot)));}
+    $('callSim').onchange=()=>{if(['1','2'].includes($('callSim').value)){localStorage.setItem('outgoingSim',$('callSim').value);renderCallSim();}};
+    document.querySelectorAll('[data-call-sim]').forEach(button=>button.onclick=()=>{if($('callSim').disabled)return;$('callSim').value=button.dataset.callSim;$('callSim').onchange();});
+    renderCallSim();
+    function renderSmsSim(){const slot=$('smsSim').value;$('smsSimToggle').textContent=slot;$('smsSimToggle').setAttribute('aria-label',`当前 SIM ${slot}，点按切换至 SIM ${slot==='1'?'2':'1'}`);}
+    $('smsSim').value=['1','2'].includes(localStorage.getItem('smsOutgoingSim'))?localStorage.getItem('smsOutgoingSim'):'1';
+    $('smsSimToggle').onclick=()=>{if(smsBusy||$('smsSim').disabled)return;$('smsSim').value=$('smsSim').value==='1'?'2':'1';localStorage.setItem('smsOutgoingSim',$('smsSim').value);renderSmsSim();};
+    renderSmsSim();
+    $('call').onclick = async () => {
+      const number = $('number').value.trim().replace(/[\s()-]/g, '');
+      if (!validNumber(number)) { setStatus('请输入有效号码', 'error'); return; }
+      const sim=$('callSim').value;if(!['1','2'].includes(sim)){setStatus('请选择 SIM 卡','error');return;}
+      primeCallOutput();$('call').disabled = true; setStatus('正在呼出…');
+      const device=$('callDevice').value;
+      const routedNumber=(device==='xiaomi'?'9902':'9901')+number;
+      try { await user.call(`sip:${routedNumber}@${domain}`, {earlyMedia:true,extraHeaders:['X-GSM-SIM: '+sim]}); } catch (e) { $('call').disabled = false; setStatus(e.message || '呼出失败', 'error'); }
+    };
+    $('hangup').onclick = async () => { try { await user.hangup(); } catch (e) { setStatus(e.message || '挂断失败', 'error'); } };
+    $('mute').onclick = () => {
+      $('controlStatus').textContent='';
+      try{setMicrophoneMuted(!microphoneMuted);}catch(error){$('controlStatus').textContent=error.message || '无法切换静音，请重试';}
+    };
+    $('speaker').onclick = () => {if(user?.session?.state==='Established'){const mode=outputApplied&&outputMode==='speaker'?'receiver':'speaker';routeCallOutput(mode,true);}};
+    $('keypadToggle').onclick = () => {const open=$('keypad').hidden;$('keypad').hidden=!open;$('keypadToggle').setAttribute('aria-expanded',String(open));};
+    for(const key of document.querySelectorAll('[data-tone]'))key.onclick=()=>sendDigit(key.dataset.tone);
+    let historyCursor=null,historyGeneration=0,historyController,activeConversation;
+    let conversationHistoryId,ignoreConversationPop=false,backGesture,backAnimation,backPreview=false;
+    let smsDevice="original";
+    let messageRows=[],smsReadOnly=false,smsBusy=false,smsTimer,smsRequestId=localStorage.getItem('smsRequestId')||'';
+    const smsState={Pending:'等待发送',Processed:'正在发送',Sent:'已发送',Delivered:'已送达',Failed:'发送失败',Cancelled:'已取消',submitting:'正在提交',unknown:'状态待确认',rejected:'未提交'};
+    async function smsAPI(path,data,signal){const response=await fetch('/sms/api/'+path,{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal,headers:{'X-Phone-Gateway':'1',...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});const result=await response.json();if(!response.ok){const error=Error(response.status===401?'请先登录':response.status===403?'请求未通过，请刷新后重试':'暂时无法完成，请重试');error.notSubmitted=result.not_submitted===true;error.status=response.status;throw error;}return result;}
+    function smsTime(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return '';const pad=value=>String(value).padStart(2,'0');return `${date.getMonth()+1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;}
+    function smsSimLabel(row){return [1,2].includes(Number(row.simNumber))?`SIM ${Number(row.simNumber)}`:'';}
+    function smsSourceLabel(row){return [row.device==='xiaomi'?'MI':row.device==='original'?'TYYH':'',smsSimLabel(row)].filter(Boolean).join(' · ');}
+    // Only actual gateway records; IDs merge overlapping pages, not message text.
+    function conversationKey(row){return row.threadKey;}
+    function readableMessage(row){return row.contentAvailable!==false&&typeof row.sender==='string'&&row.sender.trim()&&row.sender!=='未知号码'&&typeof row.contentPreview==='string'&&row.contentPreview.trim();}
+    function messageText(row){return row.contentPreview||'';}
+    function messageDate(row){const value=Date.parse(row.createdAt);return Number.isFinite(value)?value:0;}
+    function conversations(){
+      const groups=new Map();
+      for(const row of messageRows.filter(readableMessage)){const key=conversationKey(row);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+      return [...groups.values()].map(rows=>rows.slice().sort((a,b)=>messageDate(a)-messageDate(b))).sort((a,b)=>messageDate(b.at(-1))-messageDate(a.at(-1)));
+    }
+    function renderMessages(){
+      const query=$('messageSearch').value.trim().toLowerCase();$('messageList').replaceChildren();
+      for(const rows of conversations()){
+        if(query&&!rows.some(row=>(String(row.sender)+String(row.contentPreview)).toLowerCase().includes(query)))continue;
+        const row=rows.at(-1),card=document.createElement('button');card.type='button';card.className='message';
+        const avatar=document.createElement('span');avatar.className='avatar';avatar.setAttribute('aria-hidden','true');avatar.innerHTML='<svg viewBox="0 0 32 32"><circle cx="16" cy="10" r="6"/><path d="M4 28c0-13 24-13 24 0Z"/></svg>';
+        const copy=document.createElement('span');copy.className='message-copy';const head=document.createElement('span');head.className='message-head';
+        const sender=document.createElement('strong');sender.textContent=row.sender||'未知号码';
+        const time=document.createElement('time');time.textContent=smsTime(row.createdAt);
+        const arrow=document.createElement('span');arrow.className='chevron';arrow.innerHTML='<svg viewBox="0 0 12 20"><path d="m3 4 6 6-6 6"/></svg>';arrow.setAttribute('aria-hidden','true');
+        head.append(sender,time,arrow);const body=document.createElement('p');const sim=smsSourceLabel(row);if(sim){const badge=document.createElement('span');badge.className='sim-badge';badge.textContent=sim;body.append(badge,' ');}body.append(document.createTextNode(messageText(row)));copy.append(head,body);card.append(avatar,copy);
+        card.onclick=()=>openComposer(row);$('messageList').append(card);
+      }
+      if(!$('messageList').childElementCount){const empty=document.createElement('p');empty.className='empty';empty.textContent=query?(historyCursor?'尚未找到，可载入更早信息':'没有找到相关信息'):'暂无信息';$('messageList').append(empty);}
+    }
+    function clearMessageHistory(){
+      clearBackPreview();historyGeneration++;historyController?.abort();historyController=undefined;historyCursor=null;activeConversation=undefined;messageRows=[];
+      $('messageList').replaceChildren();$('messageBubble').replaceChildren();$('olderMessages').hidden=true;$('conversationEarlier').hidden=true;
+      $('smsText').value='';$('smsPhone').value='';$('smsCount').textContent='';$('smsText').style.height='44px';$('messageSearch').value='';$('messageHeading').textContent='新信息';$('messageTime').textContent='';$('smsSendStatus').textContent='';$('messageDetail').hidden=true;$('smsCompose').hidden=true;$('smsInbox').hidden=false;document.body.classList.remove('conversation-open');for(const id of ['refreshMessages','olderMessages','conversationEarlier'])$(id).disabled=false;
+    }
+    function renderConversation(prepend=false){
+      if(!activeConversation)return;
+      const detail=$('messageDetail'),top=detail.scrollTop,height=detail.scrollHeight,atBottom=height-top-detail.clientHeight<48;
+      $('messageBubble').replaceChildren();
+      const rows=messageRows.filter(item=>readableMessage(item)&&conversationKey(item)===activeConversation).sort((a,b)=>messageDate(a)-messageDate(b)||a.id.localeCompare(b.id));
+      for(const item of rows){
+        const entry=document.createElement('div');entry.className='message-entry'+(item.direction==='outgoing'?' outgoing':'');
+        const time=document.createElement('time');time.textContent=[smsTime(item.createdAt),smsSourceLabel(item)].filter(Boolean).join(' · ');
+        const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=messageText(item);entry.append(time,bubble);
+        if(item.direction==='outgoing'){const state=document.createElement('small');state.className='message-delivery';state.textContent=smsState[item.state]||'状态待确认';entry.append(state);}
+        $('messageBubble').append(entry);
+      }
+      $('conversationEarlier').hidden=!historyCursor;
+      detail.scrollTop=prepend?top+detail.scrollHeight-height:atBottom?detail.scrollHeight:top;
+    }
+    async function loadMessages(append=false){
+      if($('refreshMessages').disabled || (append&&!historyCursor))return;
+      const generation=++historyGeneration,controller=new AbortController();historyController=controller;
+      const timer=setTimeout(()=>controller.abort(),30000);
+      $('refreshMessages').disabled=true;$('olderMessages').disabled=true;$('conversationEarlier').disabled=true;$('messageStatus').textContent='正在读取…';
+      try{
+        const result=await smsAPI('messages'+(append?'?cursor='+encodeURIComponent(historyCursor):''),undefined,controller.signal);
+        if(generation!==historyGeneration)return;
+        if(!result || !Array.isArray(result.items) || !(result.nextCursor===null || typeof result.nextCursor==='string') || result.items.some(row=>!row || !/^[0-9a-f]{64}$/.test(row.id||'') || !/^[0-9a-f]{64}$/.test(row.threadKey||'') || !['incoming','outgoing'].includes(row.direction)))throw Error('短信读取失败');
+        messageRows=[...new Map([...(append?messageRows:[]),...result.items].map(row=>[row.id,row])).values()];historyCursor=result.nextCursor;
+        $('olderMessages').hidden=!historyCursor;renderMessages();renderConversation(append);$('messageStatus').textContent=messageRows.length?'':'暂无短信';
+      }catch(error){
+        if(generation!==historyGeneration)return;
+        $('messageStatus').textContent=error.name==='AbortError'?'读取超时，请重试':error.message;
+        if(error.status===401){clearMessageHistory();$('messageStatus').textContent='请先登录';$('loginForm').hidden=false;$('connect').hidden=true;}
+      }finally{
+        clearTimeout(timer);if(historyController===controller)historyController=undefined;
+        if(generation===historyGeneration){$('refreshMessages').disabled=false;$('olderMessages').disabled=false;$('conversationEarlier').disabled=false;}
+      }
+    }
+    function clearBackPreview(){backAnimation?.cancel();backAnimation=undefined;backGesture=undefined;backPreview=false;$('smsInbox').hidden=!$('smsCompose').hidden;document.body.classList.remove('swiping-back');document.body.style.removeProperty('--back-offset');document.body.style.removeProperty('--back-progress');}
+    function closeComposer(){clearBackPreview();document.activeElement?.blur();document.body.classList.remove('conversation-open');$('smsCompose').hidden=true;$('smsInbox').hidden=false;resizePhone();}
+    function previewBack(offset=0){backPreview=true;document.body.classList.add('swiping-back');$('smsInbox').hidden=false;document.body.style.setProperty('--back-offset',offset+'px');document.body.style.setProperty('--back-progress',String(Math.min(1,offset/innerWidth)));}
+    function finishBack(commit,from=0,pop=false){
+      if(backAnimation)return;previewBack(from);
+      const owned=Boolean(conversationHistoryId)&&history.state?.originalCardConversation===conversationHistoryId;if(commit&&!pop&&owned){ignoreConversationPop=true;history.back();}
+      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,target=commit?innerWidth:0;
+      const animation=$('smsCompose').animate([{transform:`translateX(${from}px)`},{transform:`translateX(${target}px)`}],{duration:reduced?0:260,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});backAnimation=animation;
+      animation.finished.then(()=>{if(backAnimation!==animation)return;clearBackPreview();if(commit)closeComposer();else $('smsInbox').hidden=true;}).catch(()=>{});
+    }
+    function returnToMessages(){finishBack(true,0);}
+    addEventListener('popstate',()=>{if(ignoreConversationPop){ignoreConversationPop=false;return;}if(!$('smsCompose').hidden&&!backAnimation)finishBack(true,0,true);});
+    document.addEventListener('touchstart',event=>{
+      if(backAnimation||$('smsCompose').hidden||$('smsPanel').hidden||event.touches.length!==1||event.touches[0].clientX>36||event.target.closest('button,input,textarea,select,summary,[contenteditable]')||getSelection()?.isCollapsed===false)return;
+      const touch=event.touches[0];backGesture={x:touch.clientX,y:touch.clientY,at:performance.now(),offset:0,active:false};
+    },{passive:true});
+    document.addEventListener('touchmove',event=>{
+      const gesture=backGesture;if(!gesture||event.touches.length!==1)return;
+      const touch=event.touches[0],dx=touch.clientX-gesture.x,dy=touch.clientY-gesture.y;
+      if(!gesture.active){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){backGesture=undefined;return;}if(dx<12||dx<Math.abs(dy)*1.25)return;gesture.active=true;}
+      if(event.cancelable)event.preventDefault();gesture.offset=Math.max(0,Math.min(innerWidth,dx));previewBack(gesture.offset);
+    },{passive:false});
+    document.addEventListener('touchend',()=>{const gesture=backGesture;backGesture=undefined;if(!gesture?.active)return;const velocity=gesture.offset/Math.max(1,performance.now()-gesture.at);finishBack(gesture.offset>=Math.min(110,innerWidth*.28)||(gesture.offset>=36&&velocity>.45),gesture.offset);},{passive:true});
+    document.addEventListener('touchcancel',()=>{const gesture=backGesture;backGesture=undefined;if(gesture?.active)finishBack(false,gesture.offset);},{passive:true});
+    function openComposer(row){
+      if($('smsCompose').hidden){conversationHistoryId=crypto.randomUUID();history.pushState({...history.state,originalCardConversation:conversationHistoryId},'',location.href);}
+      clearBackPreview();document.body.classList.toggle('conversation-open',!user?.session);
+      $('smsInbox').hidden=true;$('smsCompose').hidden=false;$('messageDetail').hidden=!row;$('smsRecipient').hidden=!!row;
+      activeConversation=row?conversationKey(row):undefined;
+      smsDevice=row?.device==='xiaomi'?'xiaomi':row?'original':$('callDevice').value;smsReadOnly=false;lockSms(smsBusy);
+      $('smsSendStatus').textContent='';
+      $('messageHeading').textContent=row?(row.sender||'未知号码'):'新信息';$('messageBubble').replaceChildren();$('messageTime').textContent='';
+      if(row){
+        renderConversation();$('messageDetail').scrollTop=$('messageDetail').scrollHeight;
+        $('smsPhone').value=row.sender||'';if([1,2].includes(Number(row.simNumber))){$('smsSim').value=String(row.simNumber);renderSmsSim();}
+      }else{$('smsPhone').value='';}
+      if(smsRequestId){$('smsCheck').hidden=false;$('smsNew').hidden=false;$('smsSendStatus').textContent='上一条短信状态待确认';querySms();}
+    }
+    $('composeMessage').onclick=()=>openComposer();$('backMessages').onclick=returnToMessages;$('refreshMessages').onclick=()=>loadMessages();$('olderMessages').onclick=()=>loadMessages(true);$('conversationEarlier').onclick=()=>loadMessages(true);$('messageSearch').oninput=renderMessages;
+    $('smsText').oninput=()=>{const length=$('smsText').value.length;$('smsCount').textContent=length>=60?length+'/70':'';$('smsText').style.height='44px';$('smsText').style.height=Math.min(140,$('smsText').scrollHeight)+'px';};
+    function lockSms(value){smsBusy=value;for(const id of ['sendButton','smsPhone','smsText','smsSim','smsSimToggle'])$(id).disabled=value||smsReadOnly;}
+    function finishSms(result){if(result.id!==smsRequestId)return false;let matching=false;try{const target=JSON.parse(localStorage.getItem('smsRequestTarget')||'null');let peer=$('smsPhone').value.trim().replace(/[\s()-]/g,'');if(/^1[3-9][0-9]{9}$/.test(peer))peer='+86'+peer;matching=target?.device===smsDevice&&target?.phone===peer&&target?.sim===Number($('smsSim').value);}catch(_){}const terminal=['Sent','Delivered','Failed','Cancelled'].includes(result.recipient_state)||result.phase==='rejected';$('smsSendStatus').textContent=smsState[result.recipient_state]||smsState[result.phase]||'状态待确认';if(terminal){clearTimeout(smsTimer);smsRequestId='';localStorage.removeItem('smsRequestId');localStorage.removeItem('smsRequestTarget');$('smsCheck').hidden=true;$('smsNew').hidden=true;lockSms(false);if(matching&&['Sent','Delivered'].includes(result.recipient_state)){$('smsText').value='';$('smsCount').textContent='';$('smsText').style.height='44px';loadMessages();}}else{$('smsCheck').hidden=false;$('smsNew').hidden=false;}return terminal;}
+    async function querySms(remaining=0){const id=smsRequestId;if(!id)return;$('smsCheck').disabled=true;try{const result=await smsAPI('status/'+encodeURIComponent(id));if(smsRequestId!==id)return;if(!finishSms(result)&&remaining>0)smsTimer=setTimeout(()=>querySms(remaining-1),2000);}catch(error){$('smsSendStatus').textContent=error.status===401?'请先登录，再查询上一条短信':'状态暂未确认，请查询后再发送';$('smsCheck').hidden=false;$('smsNew').hidden=false;}finally{$('smsCheck').disabled=false;}}
+    $('smsCheck').onclick=()=>{clearTimeout(smsTimer);querySms();};$('smsNew').onclick=()=>{if(smsRequestId)localStorage.setItem('smsPreviousRequestId',smsRequestId);clearTimeout(smsTimer);smsRequestId='';localStorage.removeItem('smsRequestId');lockSms(false);$('smsCheck').hidden=true;$('smsNew').hidden=true;$('smsSendStatus').textContent='';$('smsText').value='';$('smsCount').textContent='';$('smsText').style.height='44px';};
+    $('smsForm').onsubmit=async event=>{event.preventDefault();if(smsReadOnly){$('smsSendStatus').textContent='MI短信回复尚未接入';return;}if(smsBusy)return;if(!activeConversation)smsDevice=$('callDevice').value;if(smsRequestId){$('smsSendStatus').textContent='请先查询上一条状态，或点击写新短信';return;}let phone=$('smsPhone').value.trim().replace(/[\s()-]/g,'');if(/^1[3-9][0-9]{9}$/.test(phone))phone='+86'+phone;const text=$('smsText').value,sim=Number($('smsSim').value);if((phone!=='10010'&&!/^\+[1-9][0-9]{6,14}$/.test(phone))||!text.trim()||text.length>70){$('smsSendStatus').textContent='请检查号码和短信内容';return;}lockSms(true);$('smsSendStatus').textContent='正在发送…';try{const id=(await smsAPI('new-id')).id;if(!/^[0-9a-f-]{36}$/.test(id))throw Error('无法创建短信');smsRequestId=id;localStorage.setItem('smsRequestId',id);localStorage.setItem('smsRequestTarget',JSON.stringify({device:smsDevice,phone,sim}));}catch(error){lockSms(false);$('smsSendStatus').textContent=error.message;return;}try{const result=await smsAPI('send',{id:smsRequestId,phone,text,sim,device:smsDevice});if(!finishSms(result))smsTimer=setTimeout(()=>querySms(89),2000);}catch(error){if(error.notSubmitted){smsRequestId='';localStorage.removeItem('smsRequestId');lockSms(false);$('smsSendStatus').textContent='未提交，请检查号码和内容';}else{$('smsSendStatus').textContent='状态待确认，请查询后再发送';$('smsCheck').hidden=false;$('smsNew').hidden=false;}}};
+
+  </script>
+</body>
+</html>

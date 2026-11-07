@@ -1,0 +1,63 @@
+# Prepared for review; not deployed or runtime-tested.
+# Supply reviewed immutable image references and random secrets in a mode-600
+# environment file. Do not commit that file or paste its contents into chat.
+name: original-sim-smsgate
+
+x-gateway: &gateway
+  image: ${SMSGATE_IMAGE:?Set a reviewed SMSGate image reference with sha256 digest}
+  environment:
+    CONFIG_PATH: /app/config.yml
+    GATEWAY__MODE: private
+    GATEWAY__PRIVATE_TOKEN: ${SMSGATE_PRIVATE_TOKEN:?Set a random private registration token}
+    GATEWAY__UPSTREAM_URL: http://127.0.0.1:9
+    DATABASE__HOST: db
+    DATABASE__PORT: "3306"
+    DATABASE__USER: sms
+    DATABASE__PASSWORD: ${SMSGATE_DB_PASSWORD:?Set a random database password}
+    DATABASE__DATABASE: sms
+  volumes:
+    - ./private-server.config.yml:/app/config.yml:ro
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  backend:
+    <<: *gateway
+    ports:
+      - 127.0.0.1:18790:3000
+
+  worker:
+    <<: *gateway
+    command: ["/app/app", "worker"]
+
+  db:
+    image: ${MARIADB_IMAGE:?Set a reviewed MariaDB image reference with sha256 digest}
+    environment:
+      MARIADB_ROOT_PASSWORD: ${SMSGATE_DB_ROOT_PASSWORD:?Set a separate random root password}
+      MARIADB_DATABASE: sms
+      MARIADB_USER: sms
+      MARIADB_PASSWORD: ${SMSGATE_DB_PASSWORD:?Set a random database password}
+    volumes:
+      - sms-db:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 20s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  sms-db:

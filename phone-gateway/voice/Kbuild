@@ -1,0 +1,19 @@
+# Fixed BSP build only; preparing/building this target does not authorize insmod.
+ifeq ($(VOICE_SESSION),1)
+obj-m += original_sim_call.o
+original_sim_call-y := vbc_voice_module.o vbc_voice_wire.o vbc_voice_pcm.o vbc_voice_dma.o vbc_dma_sync.o vbc_voice_lease.o vbc_voice_state.o
+ccflags-y += -DORIGINAL_SIM_CALL_SESSION
+else
+obj-m += original_sim_voice.o
+obj-m += original_sim_voice_probe.o
+obj-m += voice_capture_direction.o
+original_sim_voice_probe-y := vbc_voice_verify.o
+original_sim_voice-y := vbc_voice_module.o vbc_voice_wire.o vbc_voice_pcm.o vbc_voice_dma.o vbc_dma_sync.o vbc_voice_lease.o vbc_voice_state.o
+endif
+ccflags-y += -I$(srctree)/sound/soc/sprd/include
+ccflags-y += -I$(srctree)/drivers/misc/sprd_audio/agdsp_access
+ccflags-y += -I$(srctree)/drivers/misc/sprd_audio/audiosipc
+ccflags-y += -I$(srctree)/drivers/misc/sprd_audio/audiomem
+ccflags-y += -I$(srctree)/drivers/misc/sprd_audio/mcdt
+ccflags-y += -I$(srctree)/drivers/dma
+ccflags-y += -DVBC_REGMAP_PRIVATE_HEADER='"$(srctree)/drivers/base/regmap/internal.h"'

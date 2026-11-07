@@ -1,0 +1,20 @@
+[Unit]
+Description=Original SIM private SMS console
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/smsgate-private
+ExecStart=/usr/bin/python3 /opt/smsgate-private/sms_dashboard.py --state-dir /opt/smsgate-private/dashboard-state serve --port 18787 --public-origin https://works.caufo.me:19998 --additional-origin https://caufo.me --additional-origin https://works.caufo.me --additional-origin https://caufo.me:19998
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/smsgate-private/dashboard-state
+
+[Install]
+WantedBy=multi-user.target

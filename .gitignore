@@ -1,0 +1,32 @@
+# Secrets and runtime state
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.sqlite3
+*.db
+*.log
+credentials.json
+access.txt
+private-dashboard-state/
+dashboard-state/
+service-deployments/
+test-authorizations/
+
+# Build products
+.gradle/
+build/
+.build/
+*.apk
+*.aab
+*.jar
+*.class
+*.dex
+*.so
+*.dylib
+*.ko
+*.bin
+*.pcm
+*.pyc
+__pycache__/

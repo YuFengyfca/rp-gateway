@@ -1,0 +1,5 @@
+module COriginalCardNative {
+    header "NativeGatewayRuntime.h"
+    header "NativeAppleAudio.h"
+    export *
+}
