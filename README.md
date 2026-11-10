@@ -4,15 +4,45 @@
 
 仓库只保存源码、模板、构建脚本和测试。域名、服务器地址、账号、密码、推送密钥、设备认证和 SIM 标识都在部署主机本地配置，不写入 Git。
 
-## 先选安装阶段
+## 先选安装方式
 
-不要在第一次安装时填写生产环境的全部参数。每个阶段只准备它真正需要的东西：
+安装器把“依赖准备、生产配置、设备登记、源码暂存、检查和测试”拆成菜单项，但一键向导会按正确顺序自动执行。第一次运行直接打开菜单：
+
+```bash
+chmod +x install.sh
+./install.sh
+```
+
+菜单的作用是让重复部署可恢复：
+
+1. **一键安装向导**：检查并安装可自动处理的系统包，创建 Python 环境，询问部署模式、域名、证书、PBX、认证文件和设备清单，最后暂存源码并做生产检查。
+2. **修改域名／PBX／设备清单**：复用已有值，只改需要变更的参数，不必从头输入。
+3. **自动安装系统依赖**：在 Debian/Ubuntu 使用 `apt-get`，在 macOS 使用 Homebrew；已有工具会跳过。
+4. **暂存服务端源码**：把当前源码复制到目标目录并写入版本和源码指纹，不启用未知的生产服务。
+5. **生产严格检查**：把缺少的 HTTPS、PBX、设备认证和配置直接列出来，并用非零退出码阻止误上线。
+6. **Android 检查／构建**、**核心测试**、**网页预览**：作为独立菜单项运行，失败不会伪装成部署成功。
+
+也可以直接调用向导：
+
+```bash
+./install.sh one-click
+```
+
+安装器会记住上一次写入 `.rp-gateway-runtime/install.env` 的值；重新运行时，域名、PBX 和文件路径会作为默认值显示。密码使用隐藏输入，运行文件权限为 `600`，不会写入 Git。没有 TTY 时不启动菜单，直接使用显式命令，便于 CI 或远程脚本调用。
+
+实际生产环境仍有无法替用户猜测的输入，例如真实域名、证书、PBX 账号和设备认证。向导会询问并校验这些值，但不会把示例值当成可上线配置。
+
+## 分阶段命令
+
+需要脚本化或只执行其中一段时，可以使用下面的命令：
 
 | 阶段 | 命令 | 需要填写 | 得到什么 |
 | --- | --- | --- | --- |
+| 一键部署向导 | `./install.sh one-click` | 生产模式下填写域名、PBX、认证和设备 | 自动准备、配置、暂存并检查 |
 | 本地预览 | `./install.sh quickstart` | 无 | 本地电话／短信网页预览、依赖和一个受保护的运行文件 |
 | 本地开发 | `./install.sh prepare`、`./install.sh init` | 设备 API 凭据（运行短信控制台时） | Python 环境和本地状态目录 |
 | 生产上线 | `./install.sh server`、`./install.sh production-check --strict` | HTTPS、PBX、设备认证、数据库和密钥 | 可部署的源码暂存和可作为门禁的缺项检查 |
+| 系统依赖 | `./install.sh system-deps production` | 安装确认、管理员权限 | 自动补齐 nginx、openssl、curl、zip 等缺项 |
 | Android 体检 | `./install.sh android-check` | 无 | 分别显示 JDK、SDK、platform/build-tools 和 ADB 的状态 |
 
 真实远程电话不能省略 HTTPS、PBX 或设备认证：它们分别负责浏览器安全上下文、SIP 信令路由和设备身份。这些是运行条件，不是安装器故意增加的表格。
@@ -47,6 +77,16 @@ source .venv/bin/activate
 
 `install.env` 被 `.gitignore` 排除，重复运行 `init` 不会覆盖现有值；确认需要重建时才使用 `./install.sh init --force`。
 
+如果只想自动补齐宿主机工具，不运行配置向导：
+
+```bash
+./install.sh system-deps base
+./install.sh system-deps production
+./install.sh system-deps android
+```
+
+系统包安装只在检测到缺项并得到交互确认后执行；已有服务不会被安装器自动改配置。生产模式只有在 PBX 地址指向本机时才会把 `asterisk` 列入可自动安装项，外部 PBX 仍按已有服务处理。
+
 ## 目录与能力
 
 ```text
@@ -79,14 +119,17 @@ sudo ./install.sh server --prefix /opt/rp-gateway \\
 
 安装清单会同时写入 `source_sha256` 和暂存源码树的 `source_tree_sha256`；没有显式传入 ZIP 摘要时，前者会标记为 `not-provided`。
 
-然后在部署主机本地完成生产配置：
+然后在部署主机本地完成生产配置。推荐直接运行 `./install.sh one-click`，向导会按顺序填写并保存以下项目：
 
-1. 准备 HTTPS 域名和证书；
-2. 准备 Asterisk/PBX、SIP 账号和路由；
-3. 准备 Android 设备认证参数；
-4. 准备数据库和加密密钥；
-5. 复制并修改 `phone-gateway/private-server.config.yml`，再运行只读检查；
-6. 先验证登录、SIP 注册、短信历史和通知订阅，再做真实电话验收。
+1. HTTPS 公开地址；如果存在 `/etc/letsencrypt/live/<域名>/`，自动填入证书和私钥路径；
+2. PBX 地址和可选账号；密码使用隐藏输入；
+3. 设备认证文件与生产配置文件路径；
+4. 已连接 ADB 设备的显示名和序列号；未连接时也可以先录入清单，之后再补序列号；
+5. 本地运行文件和权限为 `600` 的设备清单。
+
+向导完成后会自动暂存源码并运行检查。它不会伪造证书、猜测 PBX 密码、自动选择 Android 设备，也不会在未知目录覆盖已有服务；这些动作需要真实输入或显式覆盖确认。
+
+完成配置后仍需验证登录、SIP 注册、短信历史和通知订阅，再做真实电话验收。
 
 查看缺项，不做变更。默认模式返回 0，适合人工查看：
 
@@ -100,7 +143,7 @@ sudo ./install.sh server --prefix /opt/rp-gateway \\
 ./install.sh production-check --strict
 ```
 
-环境变量 `RP_GATEWAY_DOMAIN`、`RP_GATEWAY_PBX_ENDPOINT`、`RP_GATEWAY_DEVICE_AUTH_FILE` 和 `RP_GATEWAY_CONFIG_FILE` 可用于让检查器显示已提供的项目。真正的服务配置仍以部署主机上的权限文件为准。检查器还会校验 HTTPS 域名格式、PBX 协议、证书和认证文件权限；这能在启动前发现“文件存在但格式或权限不安全”的问题。
+环境变量 `RP_GATEWAY_DOMAIN`、`RP_GATEWAY_PBX_ENDPOINT`、`RP_GATEWAY_DEVICE_AUTH_FILE`、`RP_GATEWAY_DEVICE_INVENTORY` 和 `RP_GATEWAY_CONFIG_FILE` 可用于让检查器显示已提供的项目。真正的服务配置仍以部署主机上的权限文件为准。检查器还会校验 HTTPS 域名格式、PBX 协议、证书、认证文件和设备清单权限；这能在启动前发现“文件存在但格式或权限不安全”的问题。
 
 仓库内的 systemd 和 Nginx 文件是模板，不是已经适配目标服务器的生产文件。如果检查器提示模板仍含历史示例路径或域名，先替换 `/opt/smsgate-private`、旧域名和端口，再复制到 `/etc/systemd/system` 或 Nginx 配置目录。安装器不会自动覆盖正在运行的服务。
 

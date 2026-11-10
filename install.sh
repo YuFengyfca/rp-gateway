@@ -20,7 +20,11 @@ usage() {
 RP Gateway 安装入口
 
 用法：
-  ./install.sh                         检查并准备本地 Python 环境
+  ./install.sh                         打开交互式一键安装菜单（非交互时等同 prepare）
+  ./install.sh menu                    打开交互式一键安装菜单
+  ./install.sh setup                   向导式填写域名、PBX 和设备清单
+  ./install.sh one-click               自动准备依赖、初始化并运行配置向导
+  ./install.sh system-deps [profile]   自动安装缺少的基础系统工具
   ./install.sh quickstart              准备依赖、生成本地运行文件并预览网页
   ./install.sh check                   只读检查主机工具链
   ./install.sh prepare                 创建 .venv 并安装服务端依赖
@@ -133,6 +137,66 @@ PY
 EOF
 }
 
+install_system_dependencies() {
+  local profile="${1:-base}" pbx_endpoint="${2:-}" package_manager="" item command package
+  local -a specs=() missing=()
+  case "$profile" in
+    base)
+      specs=("curl:curl" "unzip:unzip" "zip:zip")
+      ;;
+    production)
+      specs=("nginx:nginx" "openssl:openssl" "curl:curl" "unzip:unzip" "zip:zip")
+      case "$pbx_endpoint" in
+        sip://127.0.0.1*|sips://127.0.0.1*|ws://127.0.0.1*|wss://127.0.0.1*|sip://localhost*|sips://localhost*|ws://localhost*|wss://localhost*)
+          specs+=("asterisk:asterisk")
+          ;;
+      esac
+      ;;
+    android)
+      specs=("java:openjdk-17-jdk" "adb:android-tools-adb" "unzip:unzip" "zip:zip")
+      ;;
+    *) die "未知系统依赖配置：$profile（可用：base、production、android）" ;;
+  esac
+  for item in "${specs[@]}"; do
+    command="${item%%:*}"
+    package="${item#*:}"
+    if command -v "$command" >/dev/null 2>&1; then
+      ok "系统工具已存在：$command"
+    else
+      missing+=("$package")
+    fi
+  done
+  [ "${#missing[@]}" -gt 0 ] || { ok "所需系统工具已经齐全"; return 0; }
+  warn "缺少系统包：${missing[*]}"
+  if command -v apt-get >/dev/null 2>&1; then
+    package_manager=apt
+  elif command -v brew >/dev/null 2>&1; then
+    package_manager=brew
+    warn "当前通过 Homebrew 安装；Asterisk、Android SDK 等系统组件仍需按目标平台单独处理。"
+  else
+    warn "未找到 apt-get 或 Homebrew，安装器无法自动补齐系统包。"
+    return 1
+  fi
+  local install_now=0
+  prompt_yes_no install_now "是否自动安装缺少的系统包" y || return 1
+  [ "$install_now" -eq 1 ] || { warn "已跳过系统包安装；后续检查会列出缺项。"; return 1; }
+  if [ "$package_manager" = apt ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
+    elif command -v sudo >/dev/null 2>&1; then
+      sudo apt-get update
+      sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
+    else
+      warn "当前用户没有 root 或 sudo，无法安装系统包。"
+      return 1
+    fi
+  else
+    brew install "${missing[@]}"
+  fi
+  ok "系统包安装完成"
+}
+
 runtime_dir() {
   printf '%s\n' "${RP_GATEWAY_RUNTIME:-$ROOT_DIR/.rp-gateway-runtime}"
 }
@@ -178,6 +242,7 @@ RP_GATEWAY_PBX_USERNAME=
 RP_GATEWAY_PBX_PASSWORD=
 RP_GATEWAY_DEVICE_AUTH_FILE=
 RP_GATEWAY_CONFIG_FILE=
+RP_GATEWAY_DEVICE_INVENTORY=
 EOF
   chmod 600 "$file"
   ok "已生成单个本地运行文件：$file"
@@ -209,8 +274,259 @@ quickstart() {
   preview "$@"
 }
 
+prompt_value() {
+  local __name="$1" prompt="$2" default="${3:-}" input
+  if [ -n "$default" ]; then
+    printf '%s [%s]: ' "$prompt" "$default"
+  else
+    printf '%s: ' "$prompt"
+  fi
+  IFS= read -r input || return 1
+  printf -v "$__name" '%s' "${input:-$default}"
+}
+
+prompt_required() {
+  local __name="$1" prompt="$2" default="${3:-}" answer
+  while :; do
+    prompt_value answer "$prompt" "$default" || return 1
+    if [ -n "$answer" ]; then
+      printf -v "$__name" '%s' "$answer"
+      return 0
+    fi
+    warn "此项不能为空。"
+  done
+}
+
+prompt_yes_no() {
+  local __name="$1" prompt="$2" default="${3:-y}" answer normalized
+  while :; do
+    if [ "$default" = y ]; then
+      printf '%s [Y/n]: ' "$prompt"
+    else
+      printf '%s [y/N]: ' "$prompt"
+    fi
+    IFS= read -r answer || return 1
+    normalized="${answer:-$default}"
+    case "$normalized" in
+      y|Y|yes|YES) printf -v "$__name" '%s' 1; return 0 ;;
+      n|N|no|NO) printf -v "$__name" '%s' 0; return 0 ;;
+      *) warn "请输入 y 或 n。" ;;
+    esac
+  done
+}
+
+runtime_read() {
+  local key="$1" file="$(runtime_dir)/install.env"
+  [ -f "$file" ] || return 0
+  sed -n "s/^${key}=//p" "$file" | head -1
+}
+
+runtime_set() {
+  local file="$(runtime_dir)/install.env"
+  [ -f "$file" ] || die "尚未生成本地运行文件：运行 ./install.sh init"
+  "$PYTHON_BIN" - "$file" "$@" <<'PY'
+from pathlib import Path
+import os
+import sys
+import tempfile
+
+path = Path(sys.argv[1])
+args = sys.argv[2:]
+if len(args) % 2:
+    raise SystemExit('runtime_set 参数必须成对出现')
+updates = dict(zip(args[::2], args[1::2]))
+for key, value in updates.items():
+    if '\n' in value or '\r' in value:
+        raise SystemExit(f'{key} 不能包含换行')
+lines = path.read_text(encoding='utf-8').splitlines()
+seen = set()
+out = []
+for line in lines:
+    key = line.split('=', 1)[0] if '=' in line else ''
+    if key in updates:
+        out.append(f'{key}={updates[key]}')
+        seen.add(key)
+    else:
+        out.append(line)
+for key, value in updates.items():
+    if key not in seen:
+        out.append(f'{key}={value}')
+content = '\n'.join(out) + '\n'
+fd, temp_name = tempfile.mkstemp(prefix=f'.{path.name}.', dir=path.parent, text=True)
+try:
+    with os.fdopen(fd, 'w', encoding='utf-8') as temp:
+        temp.write(content)
+    os.chmod(temp_name, 0o600)
+    os.replace(temp_name, path)
+finally:
+    if os.path.exists(temp_name):
+        os.unlink(temp_name)
+PY
+}
+
+runtime_set_secret() {
+  local file="$(runtime_dir)/install.env" key="$1" value
+  [ -f "$file" ] || die "尚未生成本地运行文件：运行 ./install.sh init"
+  value="$(cat)"
+  "$PYTHON_BIN" - "$file" "$key" 3<<<"$value" <<'PY'
+from pathlib import Path
+import os
+import sys
+import tempfile
+
+path = Path(sys.argv[1])
+key = sys.argv[2]
+value = os.fdopen(3, 'r', encoding='utf-8').read()
+if value.endswith('\n'):
+    value = value[:-1]
+if '\n' in value or '\r' in value:
+    raise SystemExit(f'{key} 不能包含换行')
+lines = path.read_text(encoding='utf-8').splitlines()
+out = []
+seen = False
+for line in lines:
+    line_key = line.split('=', 1)[0] if '=' in line else ''
+    if line_key == key:
+        out.append(f'{key}={value}')
+        seen = True
+    else:
+        out.append(line)
+if not seen:
+    out.append(f'{key}={value}')
+content = '\n'.join(out) + '\n'
+fd, temp_name = tempfile.mkstemp(prefix=f'.{path.name}.', dir=path.parent, text=True)
+try:
+    with os.fdopen(fd, 'w', encoding='utf-8') as temp:
+        temp.write(content)
+    os.chmod(temp_name, 0o600)
+    os.replace(temp_name, path)
+finally:
+    if os.path.exists(temp_name):
+        os.unlink(temp_name)
+PY
+}
+
+secure_prompt() {
+  local __name="$1" prompt="$2" answer
+  printf '%s: ' "$prompt"
+  IFS= read -r -s answer || return 1
+  printf '\n' >&2
+  printf -v "$__name" '%s' "$answer"
+}
+
+discover_adb_devices() {
+  command -v adb >/dev/null 2>&1 || return 0
+  adb devices 2>/dev/null | awk '$2 == "device" { print $1 }'
+}
+
+write_device_inventory() {
+  local inventory="$1" rows_file="$2"
+  "$PYTHON_BIN" - "$inventory" "$rows_file" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+inventory, rows_file = map(Path, sys.argv[1:])
+rows = []
+for raw in rows_file.read_text(encoding='utf-8').splitlines():
+    if not raw:
+        continue
+    name, serial = raw.split('\t', 1)
+    rows.append({'display_name': name, 'serial': serial, 'enabled': True})
+inventory.parent.mkdir(parents=True, exist_ok=True)
+inventory.write_text(json.dumps({'version': 1, 'devices': rows}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+os.chmod(inventory, 0o600)
+print(f'已保存 {len(rows)} 台设备的本地清单：{inventory}')
+PY
+}
+
+configure_devices() {
+  local inventory rows_file count i name serial default_count
+  inventory="$(runtime_read RP_GATEWAY_DEVICE_INVENTORY)"
+  [ -n "$inventory" ] || inventory="$(runtime_dir)/devices.json"
+  rows_file="$(mktemp "${TMPDIR:-/tmp}/rp-gateway-devices.XXXXXX")"
+  trap 'rm -f "$rows_file"' RETURN
+  local -a detected=()
+  while IFS= read -r serial; do
+    [ -n "$serial" ] && detected+=("$serial")
+  done < <(discover_adb_devices)
+  default_count="${#detected[@]}"
+  if [ "$default_count" -gt 0 ]; then
+    ok "ADB 已发现 $default_count 台在线设备：${detected[*]}"
+  else
+    warn "未发现在线 ADB 设备；可以先录入显示名，序列号留空后再补。"
+  fi
+  prompt_value count "要配置几台设备（0-16）" "$default_count" || return 1
+  case "$count" in ''|*[!0-9]*) die "设备数量必须是 0 到 16 的整数" ;; esac
+  [ "$count" -le 16 ] || die "设备数量不能超过 16"
+  : > "$rows_file"
+  for ((i=0; i<count; i++)); do
+    local default_name="设备$((i + 1))" default_serial="${detected[$i]:-}"
+    prompt_required name "第 $((i + 1)) 台设备显示名" "$default_name" || return 1
+    prompt_value serial "第 $((i + 1)) 台设备序列号（可留空）" "$default_serial" || return 1
+    case "$name$serial" in *$'\n'*|*$'\r'*|*$'\t'*) die "设备名和序列号不能包含换行或制表符" ;; esac
+    printf '%s\t%s\n' "$name" "$serial" >> "$rows_file"
+  done
+  write_device_inventory "$inventory" "$rows_file"
+  runtime_set RP_GATEWAY_DEVICE_INVENTORY "$inventory"
+  trap - RETURN
+  rm -f "$rows_file"
+}
+
+setup_wizard() {
+  local file="$(runtime_dir)/install.env" target origin cert key pbx pbx_user pbx_password auth config devices_yes mode
+  [ -f "$file" ] || init_runtime
+  step 1 "选择安装目标"
+  printf '  1) 本地预览：只准备环境和网页，不要求生产配置\n'
+  printf '  2) 生产向导：填写 HTTPS、PBX、设备认证和设备清单\n'
+  prompt_value target "请选择 1 或 2" "2" || return 1
+  case "$target" in
+    1)
+      runtime_set RP_GATEWAY_MODE local
+      ok "已选择本地预览模式；不会要求域名、PBX 或设备认证。"
+      return 0
+      ;;
+    2) ;;
+    *) die "请选择 1 或 2" ;;
+  esac
+  mode=production
+  while :; do
+    prompt_required origin "公开 HTTPS 地址（例如 https://example.com）" "$(runtime_read RP_GATEWAY_PUBLIC_ORIGIN)" || return 1
+    if [[ "$origin" =~ ^https://[^/]+/?$ ]]; then break; fi
+    warn "HTTPS 地址必须是 https://host，不要带路径。"
+  done
+  local host="${origin#https://}"
+  host="${host%%/*}"
+  cert="$(runtime_read RP_GATEWAY_HTTPS_CERT)"
+  key="$(runtime_read RP_GATEWAY_HTTPS_KEY)"
+  [ -n "$cert" ] || [ ! -f "/etc/letsencrypt/live/$host/fullchain.pem" ] || cert="/etc/letsencrypt/live/$host/fullchain.pem"
+  [ -n "$key" ] || [ ! -f "/etc/letsencrypt/live/$host/privkey.pem" ] || key="/etc/letsencrypt/live/$host/privkey.pem"
+  prompt_value cert "HTTPS 证书路径（可留空，稍后补齐）" "$cert" || return 1
+  prompt_value key "HTTPS 私钥路径（可留空，稍后补齐）" "$key" || return 1
+  while :; do
+    prompt_required pbx "PBX 地址（sip/sips/ws/wss）" "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" || return 1
+    if [[ "$pbx" =~ ^(sip|sips|ws|wss)://[^[:space:]]+$ ]]; then break; fi
+    warn "PBX 地址必须以 sip://、sips://、ws:// 或 wss:// 开头。"
+  done
+  prompt_value pbx_user "PBX 用户名（可留空，使用设备认证文件）" "$(runtime_read RP_GATEWAY_PBX_USERNAME)" || return 1
+  if [ -n "$pbx_user" ]; then
+    secure_prompt pbx_password "PBX 密码（不会回显）" || return 1
+  else
+    pbx_password="$(runtime_read RP_GATEWAY_PBX_PASSWORD)"
+  fi
+  prompt_value auth "设备认证文件路径" "$(runtime_read RP_GATEWAY_DEVICE_AUTH_FILE)" || return 1
+  prompt_value config "生产配置文件路径" "$(runtime_read RP_GATEWAY_CONFIG_FILE)" || return 1
+  prompt_yes_no devices_yes "现在配置设备显示名和序列号吗" y || return 1
+  runtime_set RP_GATEWAY_MODE "$mode" RP_GATEWAY_PUBLIC_ORIGIN "$origin" RP_GATEWAY_HTTPS_CERT "$cert" RP_GATEWAY_HTTPS_KEY "$key" RP_GATEWAY_PBX_ENDPOINT "$pbx" RP_GATEWAY_PBX_USERNAME "$pbx_user" RP_GATEWAY_DEVICE_AUTH_FILE "$auth" RP_GATEWAY_CONFIG_FILE "$config"
+  printf '%s' "$pbx_password" | runtime_set_secret RP_GATEWAY_PBX_PASSWORD
+  if [ "$devices_yes" -eq 1 ]; then configure_devices; else warn "已跳过设备清单；生产严格检查会把它列为缺项。"; fi
+  ok "生产参数已写入权限为 600 的本地运行文件：$file"
+  warn "这里只生成本地配置和清单，不会猜测设备认证、不创建证书，也不会自动启用 systemd。"
+}
+
 production_check() {
-  local file domain pbx device_auth cert key config_file strict=0 missing=0
+  local file domain pbx device_auth cert key config_file device_inventory mode strict=0 missing=0
   local compose_file="$ROOT_DIR/phone-gateway/private-server-compose.yml"
   file="$(runtime_dir)/install.env"
   runtime_value() {
@@ -230,15 +546,28 @@ production_check() {
   else
     warn "尚未生成本地运行文件：运行 ./install.sh init"
   fi
-  for item in nginx asterisk openssl; do
+  for item in nginx openssl; do
     if command -v "$item" >/dev/null 2>&1; then ok "工具可用：$item"; else warn "缺少工具：$item"; missing=1; fi
   done
   domain="${RP_GATEWAY_DOMAIN:-$(runtime_value RP_GATEWAY_PUBLIC_ORIGIN || true)}"
   pbx="${RP_GATEWAY_PBX_ENDPOINT:-$(runtime_value RP_GATEWAY_PBX_ENDPOINT || true)}"
   device_auth="${RP_GATEWAY_DEVICE_AUTH_FILE:-$(runtime_value RP_GATEWAY_DEVICE_AUTH_FILE || true)}"
   config_file="${RP_GATEWAY_CONFIG_FILE:-$(runtime_value RP_GATEWAY_CONFIG_FILE || true)}"
+  device_inventory="${RP_GATEWAY_DEVICE_INVENTORY:-$(runtime_value RP_GATEWAY_DEVICE_INVENTORY || true)}"
+  mode="$(runtime_value RP_GATEWAY_MODE || true)"
   cert="${RP_GATEWAY_HTTPS_CERT:-$(runtime_value RP_GATEWAY_HTTPS_CERT || true)}"
   key="${RP_GATEWAY_HTTPS_KEY:-$(runtime_value RP_GATEWAY_HTTPS_KEY || true)}"
+  case "$pbx" in
+    sip://127.0.0.1*|sips://127.0.0.1*|ws://127.0.0.1*|wss://127.0.0.1*|sip://localhost*|sips://localhost*|ws://localhost*|wss://localhost*)
+      if command -v asterisk >/dev/null 2>&1; then ok "本机 Asterisk 可用"; else warn "PBX 指向本机，但缺少工具：asterisk"; missing=1; fi
+      ;;
+    '')
+      warn "尚未提供 PBX 地址，暂不判断本机 Asterisk 是否需要"
+      ;;
+    *)
+      ok "使用外部 PBX，不强制安装本机 Asterisk"
+      ;;
+  esac
   if [[ "$domain" =~ ^https://[^/]+/?$ ]]; then
     ok "HTTPS 域名已提供"
   else
@@ -277,6 +606,29 @@ production_check() {
     warn "未提供可读的生产配置文件"
     missing=1
   fi
+  if [ "$mode" = production ]; then
+    if [ -n "$device_inventory" ] && [ -f "$device_inventory" ] && [ -r "$device_inventory" ] && "$PYTHON_BIN" - "$device_inventory" <<'PY'
+import json
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+data = json.loads(path.read_text(encoding='utf-8'))
+devices = data.get('devices')
+if not isinstance(devices, list) or not devices:
+    raise SystemExit(1)
+for device in devices:
+    if not isinstance(device, dict) or not device.get('display_name'):
+        raise SystemExit(1)
+PY
+    then
+      ok "设备清单可读且至少包含一台设备"
+    else
+      warn "生产模式缺少有效设备清单；请运行 ./install.sh setup"
+      missing=1
+    fi
+  elif [ -n "$device_inventory" ]; then
+    if [ -f "$device_inventory" ]; then ok "本地设备清单可读"; else warn "设备清单路径不存在：$device_inventory"; fi
+  fi
   if [ -f "$compose_file" ]; then
     if command -v docker >/dev/null 2>&1; then
       ok "Docker 可用（检测到私有数据库 Compose 模板）"
@@ -298,7 +650,7 @@ production_check() {
 
 这些项目是生产连接的实际依赖，不是本地预览的必填项：
   HTTPS 域名与证书：让浏览器安全访问并启用来电通知
-  PBX/Asterisk：建立 SIP 信令与电话路由
+  PBX/Asterisk：建立 SIP 信令与电话路由；使用外部 PBX 时不要求本机 Asterisk
   设备认证：让网关知道哪台 Android 设备可以接入
   数据库与密钥：保存会话、短信和加密状态
 EOF
@@ -306,6 +658,71 @@ EOF
     warn "严格模式：生产条件不完整，返回非零；这不是上线成功"
     return 1
   fi
+}
+
+stage_with_privilege() {
+  local prefix="${1:-/opt/rp-gateway}" overwrite=0 parent
+  parent="$(dirname -- "$prefix")"
+  if [ -e "$prefix" ]; then
+    prompt_yes_no overwrite "暂存目录已存在，是否覆盖 $prefix" n || return 1
+    [ "$overwrite" -eq 1 ] || { warn "已取消覆盖"; return 0; }
+  fi
+  if [ -w "$parent" ] || [ -w "$prefix" ]; then
+    if [ "$overwrite" -eq 1 ]; then server_stage --prefix "$prefix" --force; else server_stage --prefix "$prefix"; fi
+  elif command -v sudo >/dev/null 2>&1 && [ -t 0 ]; then
+    warn "需要管理员权限写入 $prefix；接下来由 sudo 负责权限提示。"
+    if [ "$overwrite" -eq 1 ]; then sudo "$ROOT_DIR/install.sh" server --prefix "$prefix" --force; else sudo "$ROOT_DIR/install.sh" server --prefix "$prefix"; fi
+  else
+    warn "当前用户无权写入 $prefix；可改用 ./install.sh server --prefix ~/rp-gateway-stage"
+    return 1
+  fi
+}
+
+one_click() {
+  init_runtime
+  setup_wizard
+  if [ "$(runtime_read RP_GATEWAY_MODE)" = production ]; then
+    install_system_dependencies production "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" || true
+    prepare
+    local stage=0
+    prompt_yes_no stage "是否现在暂存源码到 /opt/rp-gateway" y || return 1
+    [ "$stage" -eq 1 ] && stage_with_privilege /opt/rp-gateway || true
+    production_check || true
+  else
+    prepare
+    local preview_now=0
+    prompt_yes_no preview_now "是否立即启动本地网页预览" y || return 1
+    [ "$preview_now" -eq 1 ] && preview || true
+  fi
+}
+
+menu() {
+  while :; do
+    printf '\nRP Gateway 一键安装菜单\n'
+    printf '  1) 一键安装向导（依赖、配置、设备、检查）\n'
+    printf '  2) 修改域名／PBX／设备清单\n'
+    printf '  3) 自动安装缺少的系统依赖\n'
+    printf '  4) 暂存服务端源码\n'
+    printf '  5) 生产严格检查\n'
+    printf '  6) Android 环境检查／构建\n'
+    printf '  7) 运行核心测试\n'
+    printf '  8) 启动本地网页预览\n'
+    printf '  0) 退出\n'
+    local choice profile
+    prompt_value choice "请选择" "1" || return 0
+    case "$choice" in
+      1) one_click ;;
+      2) init_runtime; setup_wizard ;;
+      3) profile="$(runtime_read RP_GATEWAY_MODE)"; [ -n "$profile" ] || profile=base; install_system_dependencies "$profile" "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" || true ;;
+      4) stage_with_privilege ;;
+      5) production_check || true ;;
+      6) android_check || true; prompt_yes_no build_android "是否继续构建 APK" n || true; [ "${build_android:-0}" -eq 1 ] && android_build || true ;;
+      7) run_tests ;;
+      8) preview ;;
+      0) return 0 ;;
+      *) warn "无效选项：$choice" ;;
+    esac
+  done
 }
 
 source_tree_sha256() {
@@ -512,15 +929,23 @@ run_tests() {
 
 main() {
   local command="prepare"
-  if [ "$#" -gt 0 ]; then command="$1"; shift; fi
+  if [ "$#" -gt 0 ]; then
+    command="$1"; shift
+  elif [ -t 0 ] && [ -t 1 ]; then
+    command="menu"
+  fi
   case "$command" in
     -h|--help|help) usage ;;
     check) check ;;
     prepare) prepare ;;
     quickstart) quickstart "$@" ;;
+    menu) menu ;;
+    setup) init_runtime; setup_wizard ;;
+    one-click) one_click ;;
     init) init_runtime "$@" ;;
     preview) preview "$@" ;;
     production-check|doctor) production_check "$@" ;;
+    system-deps) install_system_dependencies "${1:-base}" "${RP_GATEWAY_PBX_ENDPOINT:-}" ;;
     android-check) android_check "$@" ;;
     server) server_stage "$@" ;;
     android-build) android_build "$@" ;;
