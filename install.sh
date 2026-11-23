@@ -22,8 +22,10 @@ RP Gateway 安装入口
 用法：
   ./install.sh                         打开交互式一键安装菜单（非交互时等同 prepare）
   ./install.sh menu                    打开交互式一键安装菜单
+  ./install.sh install                 一键安装／更新（one-click 的直观别名）
   ./install.sh setup                   向导式填写域名、PBX 和设备清单
-  ./install.sh one-click               自动准备依赖、初始化并运行配置向导
+  ./install.sh summary                查看已保存配置摘要（隐藏敏感值）
+  ./install.sh one-click [--yes]       自动准备依赖、初始化并运行配置向导
   ./install.sh system-deps [profile]   自动安装缺少的基础系统工具
   ./install.sh quickstart              准备依赖、生成本地运行文件并预览网页
   ./install.sh check                   只读检查主机工具链
@@ -47,6 +49,7 @@ RP Gateway 安装入口
   RP_GATEWAY_VENV=/path/to/venv
   RP_GATEWAY_RUNTIME=/path/to/runtime-dir
   RP_GATEWAY_SOURCE_SHA256=<64-hex-digest>
+  RP_GATEWAY_INSTALL_PREFIX=/opt/rp-gateway
 
 quickstart、preview 和 init 不需要域名、PBX、SIM 或设备密钥。
 真实远程通话上线前，仍需在部署主机本地配置这些值；它们不会写入 Git。
@@ -138,8 +141,28 @@ EOF
 }
 
 install_system_dependencies() {
-  local profile="${1:-base}" pbx_endpoint="${2:-}" package_manager="" item command package
+  local profile="" pbx_endpoint="" package_manager="" item command package auto_yes=0
   local -a specs=() missing=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --yes) auto_yes=1; shift ;;
+      --profile) [ "$#" -ge 2 ] || die "--profile 需要 base、production 或 android"; profile="$2"; shift 2 ;;
+      --pbx) [ "$#" -ge 2 ] || die "--pbx 需要 PBX 地址"; pbx_endpoint="$2"; shift 2 ;;
+      -h|--help)
+        printf '用法：./install.sh system-deps [base|production|android] [PBX] [--yes]\n'
+        return 0
+        ;;
+      base|production|android)
+        [ -n "$profile" ] || profile="$1"
+        shift
+        ;;
+      *)
+        [ -n "$pbx_endpoint" ] || pbx_endpoint="$1"
+        shift
+        ;;
+    esac
+  done
+  profile="${profile:-base}"
   case "$profile" in
     base)
       specs=("curl:curl" "unzip:unzip" "zip:zip")
@@ -157,6 +180,20 @@ install_system_dependencies() {
       ;;
     *) die "未知系统依赖配置：$profile（可用：base、production、android）" ;;
   esac
+  if [ "$profile" != android ] && ! "$PYTHON_BIN" - <<'PY' >/dev/null 2>&1
+import venv
+PY
+  then
+    if command -v apt-get >/dev/null 2>&1; then
+      local python_version venv_package
+      python_version="$($PYTHON_BIN -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+      venv_package="python${python_version}-venv"
+      specs+=("python-venv:${venv_package}")
+      warn "当前 Python 缺少 venv，将同时准备 $venv_package"
+    else
+      warn "当前 Python 缺少 venv；请安装对应的 Python venv 包后重试"
+    fi
+  fi
   for item in "${specs[@]}"; do
     command="${item%%:*}"
     package="${item#*:}"
@@ -178,7 +215,11 @@ install_system_dependencies() {
     return 1
   fi
   local install_now=0
-  prompt_yes_no install_now "是否自动安装缺少的系统包" y || return 1
+  if [ "$auto_yes" -eq 1 ]; then
+    install_now=1
+  else
+    prompt_yes_no install_now "是否自动安装缺少的系统包" y || return 1
+  fi
   [ "$install_now" -eq 1 ] || { warn "已跳过系统包安装；后续检查会列出缺项。"; return 1; }
   if [ "$package_manager" = apt ]; then
     if [ "$(id -u)" -eq 0 ]; then
@@ -243,6 +284,7 @@ RP_GATEWAY_PBX_PASSWORD=
 RP_GATEWAY_DEVICE_AUTH_FILE=
 RP_GATEWAY_CONFIG_FILE=
 RP_GATEWAY_DEVICE_INVENTORY=
+RP_GATEWAY_INSTALL_PREFIX=/opt/rp-gateway
 EOF
   chmod 600 "$file"
   ok "已生成单个本地运行文件：$file"
@@ -475,7 +517,7 @@ configure_devices() {
 }
 
 setup_wizard() {
-  local file="$(runtime_dir)/install.env" target origin cert key pbx pbx_user pbx_password auth config devices_yes mode
+  local file="$(runtime_dir)/install.env" target origin cert key pbx pbx_user pbx_password auth config devices_yes mode prefix
   [ -f "$file" ] || init_runtime
   step 1 "选择安装目标"
   printf '  1) 本地预览：只准备环境和网页，不要求生产配置\n'
@@ -491,6 +533,11 @@ setup_wizard() {
     *) die "请选择 1 或 2" ;;
   esac
   mode=production
+  prefix="$(runtime_read RP_GATEWAY_INSTALL_PREFIX)"
+  prompt_required prefix "源码暂存目录" "${prefix:-/opt/rp-gateway}" || return 1
+  case "$prefix" in
+    /|/etc|/usr|/opt) die "源码暂存目录不能使用过于宽泛的目录：$prefix" ;;
+  esac
   while :; do
     prompt_required origin "公开 HTTPS 地址（例如 https://example.com）" "$(runtime_read RP_GATEWAY_PUBLIC_ORIGIN)" || return 1
     if [[ "$origin" =~ ^https://[^/]+/?$ ]]; then break; fi
@@ -518,7 +565,7 @@ setup_wizard() {
   prompt_value auth "设备认证文件路径" "$(runtime_read RP_GATEWAY_DEVICE_AUTH_FILE)" || return 1
   prompt_value config "生产配置文件路径" "$(runtime_read RP_GATEWAY_CONFIG_FILE)" || return 1
   prompt_yes_no devices_yes "现在配置设备显示名和序列号吗" y || return 1
-  runtime_set RP_GATEWAY_MODE "$mode" RP_GATEWAY_PUBLIC_ORIGIN "$origin" RP_GATEWAY_HTTPS_CERT "$cert" RP_GATEWAY_HTTPS_KEY "$key" RP_GATEWAY_PBX_ENDPOINT "$pbx" RP_GATEWAY_PBX_USERNAME "$pbx_user" RP_GATEWAY_DEVICE_AUTH_FILE "$auth" RP_GATEWAY_CONFIG_FILE "$config"
+  runtime_set RP_GATEWAY_MODE "$mode" RP_GATEWAY_INSTALL_PREFIX "$prefix" RP_GATEWAY_PUBLIC_ORIGIN "$origin" RP_GATEWAY_HTTPS_CERT "$cert" RP_GATEWAY_HTTPS_KEY "$key" RP_GATEWAY_PBX_ENDPOINT "$pbx" RP_GATEWAY_PBX_USERNAME "$pbx_user" RP_GATEWAY_DEVICE_AUTH_FILE "$auth" RP_GATEWAY_CONFIG_FILE "$config"
   printf '%s' "$pbx_password" | runtime_set_secret RP_GATEWAY_PBX_PASSWORD
   if [ "$devices_yes" -eq 1 ]; then configure_devices; else warn "已跳过设备清单；生产严格检查会把它列为缺项。"; fi
   ok "生产参数已写入权限为 600 的本地运行文件：$file"
@@ -545,6 +592,7 @@ production_check() {
     ok "本地运行文件：$file"
   else
     warn "尚未生成本地运行文件：运行 ./install.sh init"
+    missing=1
   fi
   for item in nginx openssl; do
     if command -v "$item" >/dev/null 2>&1; then ok "工具可用：$item"; else warn "缺少工具：$item"; missing=1; fi
@@ -557,6 +605,12 @@ production_check() {
   mode="$(runtime_value RP_GATEWAY_MODE || true)"
   cert="${RP_GATEWAY_HTTPS_CERT:-$(runtime_value RP_GATEWAY_HTTPS_CERT || true)}"
   key="${RP_GATEWAY_HTTPS_KEY:-$(runtime_value RP_GATEWAY_HTTPS_KEY || true)}"
+  if [ "$mode" = production ]; then
+    ok "已选择 production 模式"
+  else
+    warn "当前不是 production 模式；请运行 ./install.sh setup 完成生产向导"
+    missing=1
+  fi
   case "$pbx" in
     sip://127.0.0.1*|sips://127.0.0.1*|ws://127.0.0.1*|wss://127.0.0.1*|sip://localhost*|sips://localhost*|ws://localhost*|wss://localhost*)
       if command -v asterisk >/dev/null 2>&1; then ok "本机 Asterisk 可用"; else warn "PBX 指向本机，但缺少工具：asterisk"; missing=1; fi
@@ -644,6 +698,7 @@ PY
   for template in "$ROOT_DIR/phone-gateway/sms-dashboard.service" "$ROOT_DIR/phone-gateway/rp/nginx-rp.conf"; do
     if [ -f "$template" ] && grep -Eq '/opt/smsgate-private|works\\.caufo\\.me' "$template"; then
       warn "部署模板仍含历史示例路径或域名，启用前必须替换：$template"
+      missing=1
     fi
   done
   cat <<'EOF'
@@ -660,16 +715,50 @@ EOF
   fi
 }
 
+config_summary() {
+  local file="$(runtime_dir)/install.env" key value
+  printf '\nRP Gateway 当前配置摘要\n'
+  if [ ! -f "$file" ]; then
+    warn "尚未生成本地运行文件：运行 ./install.sh init"
+    return 1
+  fi
+  printf '运行文件：%s\n' "$file"
+  for key in RP_GATEWAY_MODE RP_GATEWAY_PUBLIC_ORIGIN RP_GATEWAY_INSTALL_PREFIX \
+    RP_GATEWAY_PBX_ENDPOINT RP_GATEWAY_DEVICE_AUTH_FILE RP_GATEWAY_CONFIG_FILE \
+    RP_GATEWAY_DEVICE_INVENTORY; do
+    value="$(runtime_read "$key")"
+    case "$key" in
+      RP_GATEWAY_PBX_ENDPOINT|RP_GATEWAY_DEVICE_AUTH_FILE|RP_GATEWAY_CONFIG_FILE|RP_GATEWAY_DEVICE_INVENTORY)
+        [ -n "$value" ] && printf '%s=%s\n' "$key" "$value" || printf '%s=(未填写)\n' "$key"
+        ;;
+      *) printf '%s=%s\n' "$key" "${value:-(未填写)}" ;;
+    esac
+  done
+  printf '敏感值：已隐藏\n'
+}
+
 stage_with_privilege() {
-  local prefix="${1:-/opt/rp-gateway}" overwrite=0 parent
+  local prefix="/opt/rp-gateway" overwrite=0 parent auto_yes=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --yes) auto_yes=1; shift ;;
+      --prefix) [ "$#" -ge 2 ] || die "--prefix 需要目录"; prefix="$2"; shift 2 ;;
+      -h|--help) printf '用法：./install.sh stage [--prefix DIR] [--yes]\n'; return 0 ;;
+      *) [ "$prefix" = /opt/rp-gateway ] || die "未知参数：$1"; prefix="$1"; shift ;;
+    esac
+  done
   parent="$(dirname -- "$prefix")"
   if [ -e "$prefix" ]; then
-    prompt_yes_no overwrite "暂存目录已存在，是否覆盖 $prefix" n || return 1
+    if [ "$auto_yes" -eq 1 ]; then
+      overwrite=1
+    else
+      prompt_yes_no overwrite "暂存目录已存在，是否覆盖 $prefix" n || return 1
+    fi
     [ "$overwrite" -eq 1 ] || { warn "已取消覆盖"; return 0; }
   fi
   if [ -w "$parent" ] || [ -w "$prefix" ]; then
     if [ "$overwrite" -eq 1 ]; then server_stage --prefix "$prefix" --force; else server_stage --prefix "$prefix"; fi
-  elif command -v sudo >/dev/null 2>&1 && [ -t 0 ]; then
+  elif command -v sudo >/dev/null 2>&1 && { [ -t 0 ] || [ "$auto_yes" -eq 1 ]; }; then
     warn "需要管理员权限写入 $prefix；接下来由 sudo 负责权限提示。"
     if [ "$overwrite" -eq 1 ]; then sudo "$ROOT_DIR/install.sh" server --prefix "$prefix" --force; else sudo "$ROOT_DIR/install.sh" server --prefix "$prefix"; fi
   else
@@ -679,20 +768,41 @@ stage_with_privilege() {
 }
 
 one_click() {
+  local auto_yes=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --yes) auto_yes=1; shift ;;
+      -h|--help) printf '用法：./install.sh install [--yes]\n'; return 0 ;;
+      *) die "未知参数：$1" ;;
+    esac
+  done
   init_runtime
   setup_wizard
   if [ "$(runtime_read RP_GATEWAY_MODE)" = production ]; then
-    install_system_dependencies production "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" || true
+    if [ "$auto_yes" -eq 1 ]; then
+      install_system_dependencies production "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" --yes
+    else
+      install_system_dependencies production "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)"
+    fi
     prepare
-    local stage=0
-    prompt_yes_no stage "是否现在暂存源码到 /opt/rp-gateway" y || return 1
-    [ "$stage" -eq 1 ] && stage_with_privilege /opt/rp-gateway || true
-    production_check || true
+    local prefix="$(runtime_read RP_GATEWAY_INSTALL_PREFIX)"
+    [ -n "$prefix" ] || prefix=/opt/rp-gateway
+    if [ "$auto_yes" -eq 1 ]; then
+      stage_with_privilege --prefix "$prefix" --yes
+    else
+      stage_with_privilege --prefix "$prefix"
+    fi
+    production_check --strict
+    ok "一键安装完成：源码已暂存，严格生产检查通过"
   else
     prepare
     local preview_now=0
     prompt_yes_no preview_now "是否立即启动本地网页预览" y || return 1
-    [ "$preview_now" -eq 1 ] && preview || true
+    if [ "$preview_now" -eq 1 ]; then
+      preview
+    else
+      ok "已完成本地安装；稍后可运行 ./install.sh preview"
+    fi
   fi
 }
 
@@ -707,18 +817,20 @@ menu() {
     printf '  6) Android 环境检查／构建\n'
     printf '  7) 运行核心测试\n'
     printf '  8) 启动本地网页预览\n'
+    printf '  9) 查看当前配置摘要\n'
     printf '  0) 退出\n'
     local choice profile
     prompt_value choice "请选择" "1" || return 0
     case "$choice" in
-      1) one_click ;;
-      2) init_runtime; setup_wizard ;;
-      3) profile="$(runtime_read RP_GATEWAY_MODE)"; [ -n "$profile" ] || profile=base; install_system_dependencies "$profile" "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" || true ;;
-      4) stage_with_privilege ;;
-      5) production_check || true ;;
-      6) android_check || true; prompt_yes_no build_android "是否继续构建 APK" n || true; [ "${build_android:-0}" -eq 1 ] && android_build || true ;;
-      7) run_tests ;;
+      1) one_click || warn "本轮安装未完成，请根据上面的缺项修复后重试" ;;
+      2) init_runtime; setup_wizard || warn "配置未完成" ;;
+      3) profile="$(runtime_read RP_GATEWAY_MODE)"; [ "$profile" = production ] || profile=base; install_system_dependencies "$profile" "$(runtime_read RP_GATEWAY_PBX_ENDPOINT)" || warn "系统依赖未全部安装" ;;
+      4) stage_with_privilege || warn "源码暂存未完成" ;;
+      5) production_check --strict || warn "生产条件仍不完整" ;;
+      6) if android_check; then prompt_yes_no build_android "是否继续构建 APK" n && [ "${build_android:-0}" -eq 1 ] && android_build; else warn "Android 环境不完整"; fi ;;
+      7) run_tests || warn "测试未全部通过" ;;
       8) preview ;;
+      9) config_summary ;;
       0) return 0 ;;
       *) warn "无效选项：$choice" ;;
     esac
@@ -940,12 +1052,13 @@ main() {
     prepare) prepare ;;
     quickstart) quickstart "$@" ;;
     menu) menu ;;
-    setup) init_runtime; setup_wizard ;;
-    one-click) one_click ;;
+    setup|config) init_runtime; setup_wizard ;;
+    summary) config_summary ;;
+    one-click|install) one_click "$@" ;;
     init) init_runtime "$@" ;;
     preview) preview "$@" ;;
     production-check|doctor) production_check "$@" ;;
-    system-deps) install_system_dependencies "${1:-base}" "${RP_GATEWAY_PBX_ENDPOINT:-}" ;;
+    system-deps) install_system_dependencies "$@" ;;
     android-check) android_check "$@" ;;
     server) server_stage "$@" ;;
     android-build) android_build "$@" ;;

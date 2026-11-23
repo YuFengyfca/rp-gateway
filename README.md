@@ -25,12 +25,31 @@ chmod +x install.sh
 也可以直接调用向导：
 
 ```bash
-./install.sh one-click
+./install.sh install
 ```
 
 安装器会记住上一次写入 `.rp-gateway-runtime/install.env` 的值；重新运行时，域名、PBX 和文件路径会作为默认值显示。密码使用隐藏输入，运行文件权限为 `600`，不会写入 Git。没有 TTY 时不启动菜单，直接使用显式命令，便于 CI 或远程脚本调用。
 
+菜单里的“一键安装向导”会自动完成环境检查、Python 依赖、配置保存、源码暂存和严格生产检查。生产模式检查不通过时命令返回非零，避免把“源码已复制”误报成“服务已上线”。需要覆盖已有暂存目录时，向导会单独询问；脚本不会静默删除已有目录。
+
 实际生产环境仍有无法替用户猜测的输入，例如真实域名、证书、PBX 账号和设备认证。向导会询问并校验这些值，但不会把示例值当成可上线配置。
+
+### 从 GitHub 一条命令开始
+
+仓库公开后，可以在目标主机直接下载并启动向导：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/YuFengyfca/rp-gateway/main/bootstrap.sh | bash
+```
+
+脚本默认把源码放在当前目录的 `rp-gateway`，也可以指定目录或分支：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/YuFengyfca/rp-gateway/main/bootstrap.sh | bash -s -- \\
+  --dir /opt/rp-gateway-source --ref main
+```
+
+更新已有目录时显式使用 `--update`。私有仓库不能依赖浏览器登录态，目标主机需要先配置 Git 凭据助手、SSH key 或 GitHub CLI 登录状态；`bootstrap.sh` 不读取或保存令牌。
 
 ## 分阶段命令
 
@@ -39,6 +58,7 @@ chmod +x install.sh
 | 阶段 | 命令 | 需要填写 | 得到什么 |
 | --- | --- | --- | --- |
 | 一键部署向导 | `./install.sh one-click` | 生产模式下填写域名、PBX、认证和设备 | 自动准备、配置、暂存并检查 |
+| GitHub 下载并安装 | `./bootstrap.sh` | GitHub 访问凭据（私有仓库） | 下载源码后启动一键向导 |
 | 本地预览 | `./install.sh quickstart` | 无 | 本地电话／短信网页预览、依赖和一个受保护的运行文件 |
 | 本地开发 | `./install.sh prepare`、`./install.sh init` | 设备 API 凭据（运行短信控制台时） | Python 环境和本地状态目录 |
 | 生产上线 | `./install.sh server`、`./install.sh production-check --strict` | HTTPS、PBX、设备认证、数据库和密钥 | 可部署的源码暂存和可作为门禁的缺项检查 |
@@ -87,6 +107,13 @@ source .venv/bin/activate
 
 系统包安装只在检测到缺项并得到交互确认后执行；已有服务不会被安装器自动改配置。生产模式只有在 PBX 地址指向本机时才会把 `asterisk` 列入可自动安装项，外部 PBX 仍按已有服务处理。
 
+需要无人值守安装已知系统包时，可以传入 `--yes`。它只跳过“是否安装缺少系统包”和“是否覆盖已有暂存目录”的确认，不会替你填写域名、PBX、证书或设备认证：
+
+```bash
+./install.sh system-deps production --yes
+./install.sh install --yes
+```
+
 ## 目录与能力
 
 ```text
@@ -94,6 +121,7 @@ phone-gateway/                 网页、SIP/PBX、短信存储、通知和测试
 device/gsm2sip/                语音网关：GSM ↔ SIP、通话音频和 Magisk 模块
 device/android-sms-gateway/    短信网关：Android SMS API、收件和 webhook
 device/dontmove-kit/           macOS USB/AT/音频辅助工具
+bootstrap.sh                   从 GitHub 下载源码并启动一键向导
 install.sh                     主机准备、预览、检查、暂存和 Android 构建入口
 requirements.txt               服务端 Python 依赖
 SECURITY.md                    凭据、权限和部署安全要求
@@ -119,7 +147,7 @@ sudo ./install.sh server --prefix /opt/rp-gateway \\
 
 安装清单会同时写入 `source_sha256` 和暂存源码树的 `source_tree_sha256`；没有显式传入 ZIP 摘要时，前者会标记为 `not-provided`。
 
-然后在部署主机本地完成生产配置。推荐直接运行 `./install.sh one-click`，向导会按顺序填写并保存以下项目：
+然后在部署主机本地完成生产配置。推荐直接运行 `./install.sh install`，向导会按顺序填写并保存以下项目：
 
 1. HTTPS 公开地址；如果存在 `/etc/letsencrypt/live/<域名>/`，自动填入证书和私钥路径；
 2. PBX 地址和可选账号；密码使用隐藏输入；
@@ -127,7 +155,13 @@ sudo ./install.sh server --prefix /opt/rp-gateway \\
 4. 已连接 ADB 设备的显示名和序列号；未连接时也可以先录入清单，之后再补序列号；
 5. 本地运行文件和权限为 `600` 的设备清单。
 
-向导完成后会自动暂存源码并运行检查。它不会伪造证书、猜测 PBX 密码、自动选择 Android 设备，也不会在未知目录覆盖已有服务；这些动作需要真实输入或显式覆盖确认。
+向导完成后会自动暂存源码并运行严格检查。它不会伪造证书、猜测 PBX 密码、自动选择 Android 设备，也不会在未知目录覆盖已有服务；这些动作需要真实输入或显式覆盖确认。暂存目录由向导询问并保存到 `RP_GATEWAY_INSTALL_PREFIX`，默认是 `/opt/rp-gateway`。
+
+只查看当前已经保存的非敏感配置：
+
+```bash
+./install.sh summary
+```
 
 完成配置后仍需验证登录、SIP 注册、短信历史和通知订阅，再做真实电话验收。
 
